@@ -17,7 +17,7 @@
       "bytes": 42833,
       "sha256": "65fcb51ffe40b09c949d9f113f3a942cf95cda946a9a6a5d59c25ad46f93eed1",
       "role": "criteria",
-      "required": true,
+      "required": false,
       "note": "IPA は 2026-10-29 に評価基準No.4-4-4-1 の誤記を版番号を変えずに修正しています。版番号だけではファイルを特定できないため、ハッシュ値で識別します。"
     },
     {

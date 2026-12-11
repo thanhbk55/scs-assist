@@ -50,7 +50,8 @@ test('the installed folder is complete: instructions, references, scripts, and n
   for (const f of files) assert.match(f, /^(SKILL\.md|agents\/openai\.yaml|references\/[\w-]+\.md|scripts\/[\w/.-]+\.mjs)$/, `unexpected file in the bundle: ${f}`);
 
   // Front matter a host needs to discover the skill.
-  const skillMd = await readFile(path.join(skill, 'SKILL.md'), 'utf8');
+  // Normalised, so that the check also holds where the file was checked out with CRLF line endings.
+  const skillMd = (await readFile(path.join(skill, 'SKILL.md'), 'utf8')).replace(/\r\n/g, '\n');
   const front = /^---\n([\s\S]*?)\n---\n/.exec(skillMd)[1];
   assert.match(front, /^name: scs-assessment$/m);
   assert.match(front, /^description: .{50,1024}$/m);

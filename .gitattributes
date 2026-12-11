@@ -1,0 +1,4 @@
+# Keep LF line endings on every platform (SKILL.md front matter and the tests expect LF).
+* text=auto eol=lf
+*.xlsx binary
+*.pdf binary

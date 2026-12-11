@@ -17,7 +17,7 @@ export const KNOWN_DOCUMENTS = [
     "bytes": 42833,
     "sha256": "65fcb51ffe40b09c949d9f113f3a942cf95cda946a9a6a5d59c25ad46f93eed1",
     "role": "criteria",
-    "required": true
+    "required": false
   },
   {
     "id": "SCS-410AP",
