@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "about": "本ツールが対応している IPA 公式文書の登録簿です。公式文書そのものはリポジトリに含めず、利用者が各自 IPA から入手します。ハッシュ値は、verifiedOn の日付に下記 URL から入手したファイルで算出しました。",
+  "landingPage": "https://www.ipa.go.jp/security/scs/requirements-criteria.html",
+  "landingPageUpdated": "2026-12-01",
+  "verifiedOn": "2026-12-10",
+  "documents": [
+    {
+      "id": "SCS-400",
+      "title": "★3・★4 要求事項・評価基準",
+      "version": "1.1",
+      "published": "2026-10-28",
+      "updated": "2026-10-29",
+      "fileName": "SCS-400-criteria-v1.1.xlsx",
+      "url": "https://www.ipa.go.jp/security/scs/rcu1hd0000007a2i-att/SCS-400-criteria-v1.1.xlsx",
+      "kind": "xlsx",
+      "bytes": 42833,
+      "sha256": "65fcb51ffe40b09c949d9f113f3a942cf95cda946a9a6a5d59c25ad46f93eed1",
+      "role": "criteria",
+      "required": true,
+      "note": "IPA は 2026-10-29 に評価基準No.4-4-4-1 の誤記を版番号を変えずに修正しています。版番号だけではファイルを特定できないため、ハッシュ値で識別します。"
+    },
+    {
+      "id": "SCS-410AP",
+      "title": "★3・★4 自己評価等ガイド 別紙_アセスメントシート",
+      "version": "1.0.1",
+      "published": "2026-10-28",
+      "updated": "2026-12-01",
+      "fileName": "SCS-410AP-self-assess-sheet-v1.0.1.xlsx",
+      "url": "https://www.ipa.go.jp/security/scs/rcu1hd0000007a2i-att/SCS-410AP-self-assess-sheet-v1.0.1.xlsx",
+      "kind": "xlsx",
+      "bytes": 106172,
+      "sha256": "4226914fd70ec9588294a4f93bf774c4ada68db6d00876d24f421a78a3456140",
+      "role": "assessment-template",
+      "required": true
+    },
+    {
+      "id": "SCS-410",
+      "title": "★3・★4 自己評価等ガイド",
+      "version": "1.0.1",
+      "published": "2026-10-28",
+      "updated": "2026-12-01",
+      "fileName": "SCS-410-self-assess-guide-v1.0.1.pdf",
+      "url": "https://www.ipa.go.jp/security/scs/rcu1hd0000007a2i-att/SCS-410-self-assess-guide-v1.0.1.pdf",
+      "kind": "pdf",
+      "bytes": 1271785,
+      "sha256": "21f621e31060f9469238c464a7ad513e2fce694ccf903c2ad0c426bc578ac2eb",
+      "role": "guide",
+      "required": false,
+      "note": "評価基準ごとの「対象外となるための条件」（別紙）はこの文書にのみ記載されています。本ツールは条件の文言を持たず、該当ページを示します。"
+    },
+    {
+      "id": "SCS-620",
+      "title": "★3・★4 要求事項・評価基準 解説書",
+      "version": "1.0",
+      "published": "2026-10-28",
+      "updated": "2026-10-28",
+      "fileName": "SCS-620-handbook-v1.0.pdf",
+      "url": "https://www.ipa.go.jp/security/scs/rcu1hd0000007a2i-att/SCS-620-handbook-v1.0.pdf",
+      "kind": "pdf",
+      "bytes": 2034455,
+      "sha256": "0cf58e79f8a3e3adae32ec9b84e27756b2f1890c32e76a4744b25556463a9a64",
+      "role": "handbook",
+      "required": false
+    }
+  ],
+  "notYetPublished": [
+    {
+      "id": "registration-guide",
+      "title": "★3・★4 登録申請の手引",
+      "status": "IPA の FAQ（2026-12-03 更新）では 2026年12月下旬公開予定。"
+    }
+  ],
+  "outOfScope": [
+    "SCS-420 ★4 第三者評価ガイド",
+    "SCS-430 ★4 技術検証ガイド"
+  ]
+}

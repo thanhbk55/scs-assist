@@ -1,0 +1,53 @@
+{
+  "id": "a-office",
+  "title": "A. 小規模オフィス（従業員5名・自社サーバなし）",
+  "summary": "SaaS とメール、Windows パソコンで業務を行う 5 名の事務所。私物スマートフォンの利用実態が分からず、多要素認証は一部だけ、バックアップは手順書があるが実施記録を確認できていない。ゼロから始め、分からないことを「適合」にも「対象外」にもせず、ギャップとして残す流れを示す。",
+  "fictional": "登場する組織・人物・システムはすべて架空です。",
+  "by": "代表 架空 一郎",
+  "organization": { "values": { "name": "合同会社サンプル事務所（架空）", "address": "東京都千代田区（架空）1-2-3", "unit": "法人全体" }, "confirmed": true },
+  "scope": [
+    { "key": "S1", "option": "a", "confirmed": true },
+    { "key": "S2", "text": "事務所内のネットワーク、業務用パソコン5台、業務で利用しているクラウドサービス（メール・グループウェア、会計）。私物スマートフォンの扱いは確認中。", "origin": "ai" },
+    { "key": "S3", "text": "自社で運用している公開サーバはない。会社のWebサイトは外部のホスティングサービスを利用している。", "confirmed": true }
+  ],
+  "assets": [
+    { "type": "cloud", "name": "メール・グループウェア（SaaS）", "scope": "in" },
+    { "type": "cloud", "name": "会計ソフト（SaaS）", "scope": "in", "responsibility": "利用者: アカウントと権限の管理／提供者: 基盤の運用（サービス仕様書で確認）" },
+    { "type": "endpoint", "name": "業務用 Windows パソコン 5台", "scope": "in" },
+    { "type": "network_device", "name": "事務所のルータ（1台）", "scope": "in" },
+    { "type": "byod", "name": "従業員の私物スマートフォン", "scope": "unknown", "note": "業務メールを見ている人がいるか未確認" },
+    { "type": "cloud", "name": "会社Webサイト（外部ホスティング）", "scope": "unknown" }
+  ],
+  "facts": [
+    { "name": "多要素認証", "subject": "メール・グループウェア／管理者アカウント", "value": "有効", "observed": "2026-11-20", "source": "管理画面を代表が確認", "confirmed": true },
+    { "name": "多要素認証", "subject": "メール・グループウェア／一般利用者", "source": "未確認（設定は各自に任せている）", "origin": "ai" },
+    { "name": "バックアップの手順", "subject": "共有フォルダと会計データ", "value": "手順書あり（週1回、外付けディスクへ）", "source": "代表からの聞き取り", "confirmed": true },
+    { "name": "バックアップの実施状況", "subject": "共有フォルダと会計データ", "source": "実施記録が見当たらない", "origin": "ai" },
+    { "name": "私物スマートフォンの業務利用", "subject": "従業員5名", "source": "未確認", "origin": "ai" }
+  ],
+  "evidence": [
+    { "title": "バックアップ手順書（2025年4月版）", "type": "policy", "locator": "共有フォルダ > 総務 > 手順書", "date": "2025-04-01", "verification": "user_reported" },
+    { "title": "グループウェア管理画面（管理者の認証設定）", "type": "configuration", "locator": "管理コンソール > セキュリティ", "date": "2026-11-20", "verification": "user_confirmed" }
+  ],
+  "documents": ["scope-statement"],
+  "rows": [
+    { "row": "1-2-1-1.1", "status": "conform_candidate", "answer": "代表がセキュリティを統括し、総務担当が実務を担当している（文書化は未了）。", "origin": "ai", "rationale": "体制は口頭で決まっているが、文書がない。" },
+    { "row": "1-2-1-1.2", "status": "unknown", "origin": "ai", "rationale": "役割と責任を書いたものがあるか未確認。" },
+    { "row": "4-1-3-1.1", "status": "conform_candidate", "answer": "パソコン、グループウェア、会計ソフトのいずれも、利用者ごとのIDとパスワードでログインしている。", "confirm": true },
+    { "row": "4-1-3-2.1", "status": "unknown", "facts": ["F-1", "F-2"], "evidence": ["EV-2"], "origin": "ai", "rationale": "管理者は有効だが、一般利用者の設定が未確認。全員が対象になるため判断できない。" },
+    { "row": "4-1-3-2.2", "status": "unknown", "facts": ["F-1", "F-2"], "origin": "ai", "rationale": "同上。" },
+    { "row": "4-3-4-1.1", "status": "conform_candidate", "answer": "バックアップ手順書（2025年4月版）。対象は共有フォルダと会計データ、頻度は週1回、保管期間は3か月。", "facts": ["F-3"], "evidence": ["EV-1"], "confirm": true },
+    { "row": "4-3-4-1.2", "status": "unknown", "facts": ["F-4"], "origin": "ai", "rationale": "手順書はあるが、そのとおり取得している記録を確認できていない。規程があることと実施していることは別。" },
+    { "row": "4-3-4-3.1", "status": "nonconform_candidate", "answer": "復元の手順書は作成していない。", "confirm": true },
+    { "row": "4-4-5-1.1", "status": "conform_candidate", "answer": "5台すべてに OS 標準のマルウェア対策機能を有効にしている。", "origin": "ai", "rationale": "聞き取りのみ。全台の状態は未確認。" }
+  ],
+  "exclusions": [
+    { "criterion": "3-1-1-2", "reason": "自社でサーバ、仮想サーバ及びハイパーバイザを保有・運用していないため。", "origin": "ai" }
+  ],
+  "tasks": [
+    { "finding": "一般利用者の多要素認証の設定状況が不明", "action": "管理画面で全利用者の設定を確認し、未設定の利用者には必須化する", "criterion": "4-1-3-2", "origin": "ai" },
+    { "finding": "私物スマートフォンを業務に使っているか不明", "action": "全員に利用実態を確認し、適用範囲に含めるか、通話・SMS・認証のみに限定するかを決める", "origin": "ai" },
+    { "finding": "バックアップの実施記録がない", "action": "取得日と結果を記録する簡単な台帳を作り、記録を始める", "row": "4-3-4-1.2", "origin": "ai" },
+    { "finding": "復元の手順書がない", "action": "バックアップ対象ごとに復元手順を書き、実際に1回復元して確かめる", "row": "4-3-4-3.1", "owner": "総務担当", "origin": "user" }
+  ]
+}

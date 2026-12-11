@@ -1,0 +1,16 @@
+{
+  "name": "scs-assist",
+  "owner": {
+    "name": "scs-assist contributors"
+  },
+  "metadata": {
+    "description": "SCS評価制度 ★3 の自己評価・アセスメントシートのレビュー・文書整備を支援するオープンソースのツール（非公式。IPA とは関係ありません）。"
+  },
+  "plugins": [
+    {
+      "name": "scs-assessment",
+      "source": "./",
+      "description": "SCS評価制度 ★3 の準備を支援します。取得単位・適用範囲の整理、自己評価、アセスメントシートのレビュー、改善計画、規程類の下書き、アセスメントシートへの記入。公式文書は各自で IPA から入手して使います。"
+    }
+  ]
+}

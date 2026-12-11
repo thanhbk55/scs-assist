@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [20, 22, 24]
+        include:
+          - os: macos-latest
+            node: 24
+          - os: windows-latest
+            node: 24
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      # No install step: the project has no dependencies.
+      - name: The copy of the core inside the skill is up to date
+        run: node tools/sync-core.mjs --check
+      # The official IPA documents are not in the repository, so the tests in
+      # tests/acceptance/ report themselves as skipped here. They are run locally
+      # against the real files before a release (see CONTRIBUTING.md).
+      - name: Tests (offline; synthetic workbook)
+        run: node --test
+      - name: Validate the skill against the Agent Skills specification
+        run: node tools/validate-skill.mjs
+      - name: CLI smoke test
+        run: |
+          node skills/scs-assessment/scripts/scs.mjs version
+          node skills/scs-assessment/scripts/scs.mjs sources list --json > sources.json
+          node skills/scs-assessment/scripts/scs.mjs doc list

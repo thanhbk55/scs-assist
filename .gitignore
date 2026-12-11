@@ -1,0 +1,12 @@
+# IPA の公式文書（各自が入手するもの。リポジトリには含めません）
+sources/official/
+*.xlsx
+*.xlsm
+*.pdf
+
+# ワークスペース（組織の回答内容を含みます）
+workspaces/
+*.scs-workspace/
+
+node_modules/
+.DS_Store

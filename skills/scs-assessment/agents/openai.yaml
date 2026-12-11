@@ -1,0 +1,4 @@
+interface:
+  display_name: "SCS ★3 自己評価サポート"
+  short_description: "SCS評価制度 ★3 の自己評価、アセスメントシートのレビュー、文書整備を支援（非公式）"
+  default_prompt: "★3取得に向けて自己評価を始めたいです。"

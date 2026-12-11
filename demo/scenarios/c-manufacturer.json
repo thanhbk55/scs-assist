@@ -1,0 +1,49 @@
+{
+  "id": "c-manufacturer",
+  "title": "C. 製造業（従業員80名・複数拠点・OT あり）",
+  "summary": "本社と2つの工場を持つ 80 名の製造業。オンプレミスのファイルサーバと NAS、保守ベンダーの持込端末、製造ラインの制御ネットワークがある。IT と OT の境界を一般論で決めず、解説書の適用範囲の考え方に照らして不足を洗い出し、専門家への確認事項を残す。",
+  "fictional": "登場する組織・人物・システムはすべて架空です。",
+  "by": "総務部長 架空 三郎",
+  "organization": { "values": { "name": "サンプル製作所株式会社（架空）", "address": "愛知県（架空）7-8-9", "unit": "法人全体" }, "confirmed": true },
+  "scope": [
+    { "key": "S1", "option": "a", "confirmed": true },
+    { "key": "S2", "text": "本社・第一工場・第二工場の事務系ネットワーク、ファイルサーバ、NAS、業務用パソコン、拠点間 VPN。製造ラインの制御ネットワークは除外する方向。", "origin": "ai" },
+    { "key": "S5", "text": "製造ラインの制御ネットワーク（第一工場）、検査装置セグメント（第二工場）。", "origin": "ai" }
+  ],
+  "assets": [
+    { "type": "server", "name": "本社ファイルサーバ（オンプレミス）", "scope": "in" },
+    { "type": "server", "name": "NAS（第二工場）", "scope": "in" },
+    { "type": "network_device", "name": "拠点間 VPN ルータ（3拠点）", "scope": "in" },
+    { "type": "internet_server", "name": "受発注 Web サーバ（社外公開）", "scope": "out", "exclusion-reason": "外部ベンダーに運用を委託しているため" },
+    { "type": "ot", "name": "製造ライン制御ネットワーク（第一工場）", "scope": "out", "exclusion-reason": "制御システムであり、事務系とは別管理のため" },
+    { "type": "ot", "name": "検査装置セグメント（第二工場）", "scope": "out", "exclusion-reason": "制御システムのため", "boundary": "ファイアウォールで分離し、検査データの転送に必要な通信のみ許可（設定は2026年9月に確認）", "connected": "yes" },
+    { "type": "vendor_device", "name": "保守ベンダーの持込端末", "scope": "in" },
+    { "type": "endpoint", "name": "業務用パソコン（約70台）", "scope": "in" }
+  ],
+  "facts": [
+    { "name": "事務系と制御系の接続", "subject": "第一工場", "source": "生産管理システムへのデータ連携があると聞いているが、経路は未確認", "origin": "ai" },
+    { "name": "インシデント対応手順", "subject": "全社", "value": "下書きを作成中（未承認）", "source": "総務部長からの聞き取り", "confirmed": true },
+    { "name": "保守ベンダー端末の利用条件", "subject": "保守ベンダー", "source": "契約書に記載があるか未確認", "origin": "ai" }
+  ],
+  "evidence": [
+    { "title": "インシデント対応手順書（下書き）", "type": "policy", "document": "D-1", "verification": "user_reported" },
+    { "title": "第二工場ファイアウォール設定の確認記録", "type": "configuration", "locator": "情報システム > 設定確認 > 2026-09", "date": "2026-09-12", "verification": "user_confirmed" }
+  ],
+  "documents": ["incident-procedure", "network-overview", "asset-register"],
+  "rows": [
+    { "row": "6-1-1-1.1", "status": "conform_candidate", "answer": "インシデント対応手順書（下書き、未承認）。", "facts": ["F-2"], "evidence": ["EV-1"], "confirm": true },
+    { "row": "6-1-1-1.2", "status": "unknown", "origin": "ai", "rationale": "下書きに各プロセスが入っているかは、承認版ができてから確認する。" },
+    { "row": "3-1-2-1.1", "status": "nonconform_candidate", "answer": "ネットワーク構成図は本社分のみ。工場分は保守ベンダーの資料に依存している。", "confirm": true },
+    { "row": "3-1-2-1.2", "status": "unknown", "origin": "ai" },
+    { "row": "4-1-2-1.1", "status": "conform_candidate", "answer": "サーバ・ネットワーク機器管理台帳に、機器ごとの管理者と責任者を記載している。", "origin": "ai", "rationale": "台帳の現物は未確認。" }
+  ],
+  "exclusions": [
+    { "criterion": "4-1-2-4", "reason": "開発環境を保有していないため。", "origin": "ai" }
+  ],
+  "tasks": [
+    { "finding": "社外公開の受発注 Web サーバを適用範囲外としている", "action": "適用範囲に含める。委託先との責任分界を整理する", "origin": "ai" },
+    { "finding": "第一工場の制御ネットワークと事務系ネットワークの接続経路・境界の保護が未確認", "action": "接続の有無と経路を調べ、境界の保護策を記録する。未実装なら適用範囲に含めるかを★3確認責任者に確認する", "origin": "ai" },
+    { "finding": "保守ベンダーの持込端末を適用範囲内としている", "action": "適用範囲には含めず、利用条件（契約・誓約）と遵守状況の確認方法を定める", "origin": "ai" },
+    { "finding": "インシデント対応手順が下書きのまま", "action": "内容を確定し、承認・施行する。承認後に評価をやり直す", "row": "6-1-1-1.1", "owner": "総務部長", "origin": "user" }
+  ]
+}
