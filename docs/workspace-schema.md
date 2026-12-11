@@ -39,7 +39,8 @@
 
 - `origin`: `user`（利用者が入力）、`ai`（AI の提案）、`import`（ファイルから取り込み）
 - `confirmed`: `null`、または利用者が内容を確認した場合は `{ at, by }`。`ai`・`import` の記入と同時に確認済みにすることはできません。
-- `stale`: 前提が変わった場合に付きます。`{ reason, since, fact? | scope? | previousSnapshot? }`。`reason` は `fact-changed`、`scope-changed`、`official-text-changed`、`row-removed-from-standard` のいずれかです。`scope-changed` は、確認のあとで取得単位・適用範囲（登録組織の取得単位・適用範囲の欄、適用範囲に関する質問への回答、適用範囲内の資産）が変わったことを示します。`stale` の付いた項目は様式に記入しません。
+- `stale`: 前提が変わった場合に付きます。`{ reason, since, fact? | scope? | previousSnapshot? }`。`reason` は `fact-changed`、`scope-changed`、`official-text-changed`、`row-removed-from-standard` のいずれかです。`scope-changed` は、確認のあとで取得単位・適用範囲（登録組織の取得単位・適用範囲の欄、適用範囲に関する質問への回答、適用範囲内の資産）が変わったことを示します。
+- 空白文字だけの文字列は、空として扱います（記録できず、記入済みとしても扱いません）。`stale` の付いた項目は様式に記入しません。
 
 **行キー**: `<評価基準No.>.<n>`（その評価基準の n 行目）。例: `4-1-3-2.2`。数字・ハイフン・ドットだけで構成され、コマンドラインで引用符なしに使えます。
 
@@ -47,7 +48,7 @@
 
 **評価結果**（`rows[key].result`）: `{ status, rationale, factRefs[], evidenceRefs[], origin, confirmed, updatedAt, stale? }`。`status` は `unknown`、`conform_candidate`、`nonconform_candidate`、`conform_user_confirmed`、`nonconform_user_confirmed` のいずれかです。評価結果のない行は「未評価」です。
 
-**対象外の扱い**（`criteria[No.]`）: `{ applicability, reason, origin, confirmed, needsExpertJudgement, updatedAt }`。`applicability` は `applicable`、`exclusion_candidate`、`excluded_confirmed` のいずれかです。`needsExpertJudgement` は、自己評価等ガイドで「対象外となるための条件」が「該当なし」とされている評価基準の場合に `true` になります。
+**対象外の扱い**（`criteria[No.]`）: `{ applicability, reason, origin, confirmed, needsExpertJudgement, updatedAt, stale? }`。`stale` は、確認のあとで取得単位・適用範囲が変わったことを示し（`reason: scope-changed`）、`exclusion:<No.>` を確認し直すまで対象外として記入しません。`applicability` は `applicable`、`exclusion_candidate`、`excluded_confirmed` のいずれかです。`needsExpertJudgement` は、自己評価等ガイドで「対象外となるための条件」が「該当なし」とされている評価基準の場合に `true` になります。
 
 **資産**（`scope.assets[]`）: `{ id, type, name, scope, owner, responsibility, dataClasses[], internetFacing, onlyCallsSmsMfa, connectedToScope, exclusionReason, boundaryProtection, note, origin, confirmed, updatedAt }`。`type` は `server`、`internet_server`、`endpoint`、`byod`、`network_device`、`cloud`、`shared_network`、`ot`、`product`、`vendor_device`、`dev_environment`、`other` のいずれか、`scope` は `in`、`out`、`unknown` のいずれかです。
 

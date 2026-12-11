@@ -15,7 +15,7 @@ import {
   officialTemplateBytes, openWorkbookFile, readUserFile, saveWorkspace, sha256, storeSources, workspacePaths, writeAtomic,
 } from './store.mjs';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 
 // Findings, messages and suggestions are this tool's words. The basis is where to look, not a quotation.
 const FINDINGS_WORDING = 'message と suggestion は本ツールによる説明で、公式文書の文言ではありません。basis は公式文書の参照先で、引用ではありません。message や suggestion を、公式文書に書かれていることとして示さないでください。';
@@ -107,6 +107,8 @@ const fail = (message) => {
   throw new UserError(message);
 };
 const today = (v) => v.today ?? nowIso().slice(0, 10);
+/** Without --content a record is reduced to what the work needs: no free text, and only whether it was confirmed, not by whom. */
+const keepOnly = (v, record, keys) => (v.content ? record : Object.fromEntries(keys.filter((k) => k in record).map((k) => [k, k === 'confirmed' ? Boolean(record[k]) : record[k]])));
 /** Confirmed entries marked for re-confirmation because the unit or scope changed. */
 const scopeStale = (ws) => Object.values(ws.rows).reduce((n, r) => n + ['result', 'answer'].filter((p) => r[p]?.stale?.reason === 'scope-changed').length, 0);
 const scopeStaleNote = (before, ws) => {
@@ -131,8 +133,8 @@ function checkConfirmer(v, ws) {
 }
 const scopeLinks = core.scopeLinks;
 /** For the rows just recorded: the scope answers they must cover, with what the organisation answered there. */
-function coverageReminders(ws, snapshot, keys) {
-  return [...new Set(keys)].map((k) => snapshot.rows.find((r) => r.rowKey === k)).filter(Boolean).map((r) => ({ rowKey: r.rowKey, scope: scopeLinks(r).map((key) => ({ key, answer: ws.scope.answers[key]?.text ?? null })) })).filter((x) => x.scope.length);
+function coverageReminders(ws, snapshot, keys, withContent) {
+  return [...new Set(keys)].map((k) => snapshot.rows.find((r) => r.rowKey === k)).filter(Boolean).map((r) => ({ rowKey: r.rowKey, scope: scopeLinks(r).map((key) => ({ key, answered: Boolean(ws.scope.answers[key]), ...(withContent ? { answer: ws.scope.answers[key]?.text ?? null } : {}) })) })).filter((x) => x.scope.length);
 }
 
 /** Rows among these that have a question but no answer recorded yet: said at once, not found at the end. */
@@ -393,7 +395,7 @@ const commands = {
     return change(v, ({ ws }) => {
       const stale = scopeStale(ws);
       const record = core.upsertAsset(ws, { id: v['asset-id'], type: v.type, name: v.name, scope: v.scope, owner: v.owner, responsibility: v.responsibility, dataClasses: v['data-class'], internetFacing: yesNo(v['internet-facing'], 'internet-facing'), onlyCallsSmsMfa: yesNo(v['only-calls-sms-mfa'], 'only-calls-sms-mfa'), connectedToScope: yesNo(v.connected, 'connected'), exclusionReason: v['exclusion-reason'], boundaryProtection: v.boundary, note: v.note }, meta(v));
-      return { data: { ...record, staleAfterScopeChange: scopeStale(ws) - stale }, text: `資産 ${record.id}「${record.name}」（${core.label(core.ASSET_TYPE_LABELS, record.type)}）: ${core.label(core.SCOPE_LABELS, record.scope)}${scopeStaleNote(stale, ws)}` };
+      return { data: { ...keepOnly(v, record, ['id', 'type', 'name', 'scope', 'internetFacing', 'onlyCallsSmsMfa', 'connectedToScope', 'origin', 'confirmed', 'updatedAt']), staleAfterScopeChange: scopeStale(ws) - stale }, text: `資産 ${record.id}「${record.name}」（${core.label(core.ASSET_TYPE_LABELS, record.type)}）: ${core.label(core.SCOPE_LABELS, record.scope)}${scopeStaleNote(stale, ws)}` };
     });
   },
 
@@ -439,7 +441,7 @@ const commands = {
   async 'evidence add'(v) {
     return change(v, ({ ws }) => {
       const e = core.addEvidence(ws, { title: need(v, 'title'), type: need(v, 'type'), locator: v.locator, date: v.date, version: v['doc-version'], scope: v.scope, verification: v.verification, documentId: v.document }, meta(v));
-      return { data: e, text: `証跡 ${e.id}「${e.title}」を一覧に追加しました（所在などの情報のみ。ファイルそのものは複製しません）` };
+      return { data: keepOnly(v, e, ['id', 'title', 'type', 'date', 'verification', 'documentId', 'origin', 'confirmed', 'updatedAt']), text: `証跡 ${e.id}「${e.title}」を一覧に追加しました（所在などの情報のみ。ファイルそのものは複製しません）` };
     });
   },
 
@@ -564,9 +566,9 @@ const commands = {
         out.tasks.push(record.id);
       });
       const missing = withoutAnswer(ws, snapshot, out.rows);
-      const coverage = coverageReminders(ws, snapshot, out.rows);
+      const coverage = coverageReminders(ws, snapshot, out.rows, v.content);
       const counts = Object.entries(out).filter(([, list]) => list.length).map(([k, list]) => `${{ organization: '登録組織の項目', assets: '資産', evidence: '証跡', facts: '事実', scope: '適用範囲の回答', exclusions: '対象外の候補', rows: '行', tasks: '改善タスク' }[k]} ${list.length}`);
-      return { data: { recorded: out, refs: Object.fromEntries(refs), ...(missing.length ? { rowsWithoutAnswer: missing } : {}), ...(coverage.length ? { coverage: { note: 'これらの行は、組織が適用範囲の回答に挙げた項目に関係します。回答と評価結果が、そこに挙げたすべての項目を扱っているかを確認し、事実のない項目については利用者に尋ねてください。', rows: coverage } } : {}), confirmed: false, staleAfterScopeChange: scopeStale(ws) - staleBefore, next: '提案を利用者に読み上げ、利用者が確認したものだけを確認済みにしてください: assess confirm row:<rowKey> ... --confirmed --by "<役職 氏名>"' }, text: `記録しました（すべて未確認）: ${counts.join('、') || 'なし'}${out.rows.length ? `\n行: ${out.rows.join(' ')}` : ''}${refs.size ? `\n割り当てた ID: ${[...refs].map(([k, id]) => `${k.split(':')[1]}→${id}`).join(' ')}` : ''}${missing.length ? `\n注意: 次の行は質問事項がありますが、回答がまだありません: ${missing.join(' ')}` : ''}${coverage.length ? `\n確認: 次の行は、適用範囲の回答に挙げた項目すべてを対象にします。回答と評価がすべての項目を扱っているか確認してください。\n${coverage.map((c) => `  ${c.rowKey}: ${c.scope.map((s) => `${s.key}「${s.answer ?? '未回答'}」`).join(' ')}`).join('\n')}` : ''}\n利用者に内容を示し、確認された行だけを assess confirm row:<行> --confirmed --by "役職 氏名" で確認してください。${scopeStaleNote(staleBefore, ws)}` };
+      return { data: { recorded: out, refs: Object.fromEntries(refs), ...(missing.length ? { rowsWithoutAnswer: missing } : {}), ...(coverage.length ? { coverage: { note: 'これらの行は、組織が適用範囲の回答に挙げた項目に関係します。回答と評価結果が、そこに挙げたすべての項目を扱っているかを確認し、事実のない項目については利用者に尋ねてください。回答の内容は --content を付けた場合に表示されます（scope questions --content でも確認できます。どちらも利用者の同意が必要です）。', rows: coverage } } : {}), confirmed: false, staleAfterScopeChange: scopeStale(ws) - staleBefore, next: '提案を利用者に読み上げ、利用者が確認したものだけを確認済みにしてください: assess confirm row:<rowKey> ... --confirmed --by "<役職 氏名>"' }, text: `記録しました（すべて未確認）: ${counts.join('、') || 'なし'}${out.rows.length ? `\n行: ${out.rows.join(' ')}` : ''}${refs.size ? `\n割り当てた ID: ${[...refs].map(([k, id]) => `${k.split(':')[1]}→${id}`).join(' ')}` : ''}${missing.length ? `\n注意: 次の行は質問事項がありますが、回答がまだありません: ${missing.join(' ')}` : ''}${coverage.length ? `\n確認: 次の行は、適用範囲の回答に挙げた項目すべてを対象にします。回答と評価がすべての項目を扱っているか確認してください。\n${coverage.map((c) => `  ${c.rowKey}: ${c.scope.map((s) => (v.content ? `${s.key}「${s.answer ?? '未回答'}」` : `${s.key}（${s.answered ? '回答あり' : '未回答'}）`)).join(' ')}`).join('\n')}` : ''}\n利用者に内容を示し、確認された行だけを assess confirm row:<行> --confirmed --by "役職 氏名" で確認してください。${scopeStaleNote(staleBefore, ws)}` };
     });
   },
 
@@ -576,7 +578,7 @@ const commands = {
     const c = snapshot.criteria.find((x) => x.criterionId === r.criterionId);
     const row = ws.rows[rowKey] ?? {};
     const applicability = ws.criteria[r.criterionId] ?? { applicability: 'unknown' };
-    const data = { row: r, criterion: { criterionId: c.criterionId, text: c.text, requirementName: c.requirementName, exclusionConditionDefined: c.exclusionConditionDefined, guidePage: c.guidePage, handbookPages: c.handbookPages }, citation: core.citeCriterion(snapshot, c.criterionId), applicability: { ...applicability, reason: v.content ? applicability.reason : undefined }, result: row.result ? { ...row.result, rationale: v.content ? row.result.rationale : undefined } : null, answer: row.answer ? { ...row.answer, text: v.content ? row.answer.text : undefined, length: row.answer.text.length } : null };
+    const data = { row: r, criterion: { criterionId: c.criterionId, text: c.text, requirementName: c.requirementName, exclusionConditionDefined: c.exclusionConditionDefined, guidePage: c.guidePage, handbookPages: c.handbookPages }, citation: core.citeCriterion(snapshot, c.criterionId), applicability: keepOnly(v, applicability, ['applicability', 'needsExpertJudgement', 'origin', 'confirmed', 'updatedAt', 'stale']), result: row.result ? keepOnly(v, row.result, ['status', 'factRefs', 'evidenceRefs', 'origin', 'confirmed', 'updatedAt', 'stale']) : null, answer: row.answer ? { ...keepOnly(v, row.answer, ['factRefs', 'evidenceRefs', 'origin', 'confirmed', 'updatedAt', 'stale']), length: row.answer.text.length } : null };
     const text = [`[${rowKey}] 評価基準No.${c.criterionId} ${c.requirementName}`, `適合基準: ${r.conditionText}`, `自己評価方法: ${r.methodText}`, r.questionText ? `質問事項: ${r.questionText}` : '質問事項: なし', `適用区分: ${core.label(core.APPLICABILITY_LABELS, applicability.applicability)}`, `評価: ${core.label(core.RESULT_LABELS, row.result?.status ?? 'unassessed')}${row.result?.stale ? '（再確認が必要）' : ''}`, r.cells.answer ? `回答: ${row.answer ? `${row.answer.confirmed ? '確認済み' : '未確認'}（${row.answer.text.length} 文字）${v.content ? `\n${row.answer.text}` : ''}` : 'なし'}` : null, `参照: ${data.citation}`].filter(Boolean).join('\n');
     return { data, text };
   },
@@ -601,7 +603,7 @@ const commands = {
       const a = core.setApplicability(ws, snapshot, criterionId ?? fail('評価基準No. を指定してください'), { applicability: v.confirmed ? 'excluded_confirmed' : 'exclusion_candidate', reason: need(v, 'reason') }, meta(v));
       const c = snapshot.criteria.find((x) => x.criterionId === criterionId);
       const note = a.needsExpertJudgement ? `\n注意: この評価基準の「対象外となるための条件」は「該当なし」です。対象外にできるのは、★3確認責任者が妥当と判断し、その理由を記録した場合に限られます（SCS-410 別紙 p.${snapshot.locatorVersions['SCS-410'].sections.appendixRules[0]}）。` : `\n記録した理由が、SCS-410 別紙${c.guidePage ? ` p.${c.guidePage}` : ''} の「対象外となるための条件」に合致するか確認してください。対象外は★3確認責任者に妥当と認められた場合に限り認められます。`;
-      return { data: { criterionId, ...a }, text: `評価基準No.${criterionId}: ${a.applicability === 'excluded_confirmed' ? '対象外（確認済み）' : '対象外の候補'}として記録しました。${note}` };
+      return { data: { criterionId, ...keepOnly(v, a, ['applicability', 'needsExpertJudgement', 'origin', 'confirmed', 'updatedAt']) }, text: `評価基準No.${criterionId}: ${a.applicability === 'excluded_confirmed' ? '対象外（確認済み）' : '対象外の候補'}として記録しました。${note}` };
     });
   },
 
@@ -681,15 +683,18 @@ const commands = {
       await writeNew(written, core.reviewReport(review, snapshot, { fileName: f.name, sha256: hash }));
     }
     const s = review.summary;
+    // Values entered in the sheet are quoted only with --content; the report file (--out) keeps them.
+    const masked = review.findings.some((x) => x.plainMessage) && !v.content;
+    const findings = review.findings.map(({ plainMessage, ...x }) => (v.content || !plainMessage ? x : { ...x, message: plainMessage }));
     // Empty required cells are summarised in one line; the findings that need reading come first.
-    const missing = review.findings.filter((x) => core.MISSING_CODES[x.code]);
-    const others = review.findings.filter((x) => !core.MISSING_CODES[x.code]);
+    const missing = findings.filter((x) => core.MISSING_CODES[x.code]);
+    const others = findings.filter((x) => !core.MISSING_CODES[x.code]);
     const missingLine = missing.length ? `  未記入 ${missing.length} 件（要修正）: ${Object.entries(core.MISSING_CODES).map(([code, label]) => [label, missing.filter((x) => x.code === code).length]).filter(([, n]) => n).map(([label, n]) => `${label} ${n}`).join('、')}` : null;
     const top = others.slice(0, 25).map((x) => `  ${x.id} [${x.severity}/${x.lens}${x.origin === 'heuristic' ? '・推測' : ''}] ${x.location.cell ? `${x.location.cell} ` : ''}${x.message}`);
-    const text = [`${f.name} のレビュー結果（${review.reviewedOn}）: 指摘 ${s.findings} 件（要修正 ${s.bySeverity['要修正']} / 要確認 ${s.bySeverity['要確認']} / 参考 ${s.bySeverity['参考']}）`, `様式: ${{ 'official-content-intact': '公式様式の記載と一致', 'official-content-differs': '公式様式の記載と相違あり', 'not-recognised': '認識できません' }[review.templateStatus]} / 自己評価結果 ${s.resultsFilled}/${s.resultsRequired} 行 / 回答 ${s.answersFilled}/${s.answersRequired} 件 / 適用範囲の質問 ${s.scopeAnswered}/${s.scopeQuestions} 件`, missingLine, ...top, others.length > top.length ? `  …ほか ${others.length - top.length} 件` : null, review.findings.length ? '  全件（セル・根拠・対応を含む）は --out <レポート.md> または --json で確認できます。' : null, written ? `レポート: ${written}` : null, '機械的に判定できる事項のみの結果です。内容の妥当性は★3確認責任者が確認します。元のファイルは変更していません。'].filter(Boolean).join('\n');
+    const text = [`${f.name} のレビュー結果（${review.reviewedOn}）: 指摘 ${s.findings} 件（要修正 ${s.bySeverity['要修正']} / 要確認 ${s.bySeverity['要確認']} / 参考 ${s.bySeverity['参考']}）`, `様式: ${{ 'official-content-intact': '公式様式の記載と一致', 'official-content-differs': '公式様式の記載と相違あり', 'not-recognised': '認識できません' }[review.templateStatus]} / 自己評価結果 ${s.resultsFilled}/${s.resultsRequired} 行 / 回答 ${s.answersFilled}/${s.answersRequired} 件 / 適用範囲の質問 ${s.scopeAnswered}/${s.scopeQuestions} 件`, missingLine, ...top, others.length > top.length ? `  …ほか ${others.length - top.length} 件` : null, review.findings.length ? '  全件（セル・根拠・対応を含む）は --out <レポート.md> または --json で確認できます。' : null, masked ? '  記入値（選択肢以外の値や日付など）は表示していません。表示するには --content を指定してください（レポートファイルには含まれます）。' : null, written ? `レポート: ${written}` : null, '機械的に判定できる事項のみの結果です。内容の妥当性は★3確認責任者が確認します。元のファイルは変更していません。'].filter(Boolean).join('\n');
     // JSON: findings that need reading in full; empty required cells grouped by kind (--all lists each one).
     const grouped = Object.fromEntries(Object.keys(core.MISSING_CODES).map((code) => [code, missing.filter((x) => x.code === code).map((x) => x.location.cell)]).filter(([, cells]) => cells.length).map(([code, cells]) => [code, { count: cells.length, severity: '要修正', cells }]));
-    const data = { wording: FINDINGS_WORDING, file: f.name, sha256: hash, report: written, ...review, findings: v.all ? review.findings : others, missing: grouped };
+    const data = { wording: FINDINGS_WORDING, file: f.name, sha256: hash, report: written, ...review, findings: v.all ? findings : others, missing: grouped, ...(masked ? { valuesHidden: true } : {}) };
     if (v.content) {
       // What was entered in the sheet, for a reader who has the user's agreement to see it.
       const text = (e) => e?.text ?? null;
@@ -707,7 +712,7 @@ const commands = {
   async 'export xlsx'(v) {
     return change(v, async ({ dir, ws, snapshot }) => {
       const out = await exportWorkbook(dir, ws, snapshot, { ready: Boolean(v.ready), at: nowIso() });
-      return { data: out, text: `${out.kind === 'for-expert-review' ? '専門家確認用' : '下書き'}のアセスメントシートを出力しました: ${out.file}\n記入 ${out.cellsWritten} セル（確認済みの内容のみ）。未解決 ${out.unresolved} 件${out.unresolvedFile ? `（一覧: ${out.unresolvedFile}）` : ''}。\n検証: 公式の記載・書式・入力規則・他のシートは変更なし（${out.verification.cellsCompared} セルと、ブック内の ${out.verification.partsUnchanged} ファイルを照合）。\n★3確認責任者の確認欄と自己適合宣言欄は記入していません。${out.kind === 'draft' ? '\nこのファイルは下書きです。' : '\n「専門家確認用」は必須項目がそろっていることを示すだけで、適合・確認済み・登録済みを意味するものではありません。'}` };
+      return { data: out, text: `${out.kind === 'for-expert-review' ? '専門家確認用' : '下書き'}のアセスメントシートを出力しました: ${out.file}\n記入 ${out.cellsWritten} セル（確認済みの内容のみ）。未解決 ${out.unresolved} 件${out.unresolvedFile ? `（一覧: ${out.unresolvedFile}）` : ''}。\n検証: 公式の記載・書式・入力規則・他のシートは変更なし（${out.verification.cellsCompared} セルと、ブック内の ${out.verification.partsUnchanged} ファイルを照合）。${out.review ? `\n出力前のレビュー: 要修正 ${out.review.bySeverity['要修正']} 件、要確認 ${out.review.bySeverity['要確認']} 件、参考 ${out.review.bySeverity['参考']} 件（要確認は review で内容を確認してください）。` : ''}\n★3確認責任者の確認欄と自己適合宣言欄は記入していません。${out.kind === 'draft' ? '\nこのファイルは下書きです。' : '\n「専門家確認用」は必須項目がそろっていることを示すだけで、適合・確認済み・登録済みを意味するものではありません。'}` };
     });
   },
 
@@ -794,6 +799,14 @@ async function exportWorkbook(dir, ws, snapshot, { ready, at, folder = null }) {
   const { writes } = core.planWrites(snapshot, entries);
   const template = await officialTemplateBytes(dir, snapshot);
   const { bytes, verification } = await core.fillWorkbook(template, snapshot, writes, codec);
+  let check = null;
+  if (ready) {
+    // The sheet for the ★3確認責任者 is reviewed as written, before it is saved: nothing that must be fixed may remain.
+    const written = core.reviewAssessment(await core.readAssessmentWorkbook(core.openWorkbook(bytes, codec), snapshot), snapshot, { today: at.slice(0, 10) });
+    const mustFix = core.mustFixFindings(written);
+    if (mustFix.length) fail(`専門家確認用としては出力できません。出力前のレビューで、要修正の指摘が ${mustFix.length} 件あります:\n${mustFix.slice(0, 12).map((f) => `  - ${f.location.cell ? `${f.location.cell} ` : ''}${f.plainMessage ?? f.message}`).join('\n')}${mustFix.length > 12 ? `\n  …ほか ${mustFix.length - 12} 件` : ''}\n下書きとして出力し（--ready なし）、review で内容を確認してください。`);
+    check = { findings: written.summary.findings, bySeverity: written.summary.bySeverity };
+  }
   const stamp = at.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
   const target = folder ?? inside(p.exports, `sheet-${stamp}`);
   await mkdir(target, { recursive: true });
@@ -807,7 +820,7 @@ async function exportWorkbook(dir, ws, snapshot, { ready, at, folder = null }) {
     await writeNew(unresolvedFile, `# 様式に記入しなかった項目（${unresolved.length} 件）\n\n確認済みでない内容は、公式様式に記入していません。「不明」「未評価」「候補」を「適合」として記入することはありません。\n\n| 対象 | 理由 |\n| --- | --- |\n${unresolved.map((u) => `| ${core.targetLabel(u.ref)} | ${reason[u.reason] ?? u.reason} |`).join('\n')}\n`);
   }
   const record = core.registerExport(ws, { kind, file: path.relative(p.root, file), templateSha256: sha256(template), outputSha256: sha256(bytes), snapshotId: snapshot.snapshotId, cellsWritten: writes.length, unresolved: unresolved.length }, { at });
-  return { id: record.id, kind, file, sha256: record.outputSha256, cellsWritten: writes.length, unresolved: unresolved.length, unresolvedFile, verification, advisories: gate.advisories };
+  return { id: record.id, kind, file, sha256: record.outputSha256, cellsWritten: writes.length, unresolved: unresolved.length, unresolvedFile, verification, review: check, advisories: gate.advisories };
 }
 
 export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }) {

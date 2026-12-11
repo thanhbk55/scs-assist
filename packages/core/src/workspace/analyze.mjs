@@ -2,7 +2,7 @@
 // blocks a hand-over to the ★3確認責任者, and what may be written to the
 // official workbook.
 
-import { assertPinned } from './model.mjs';
+import { assertPinned, isBlankText } from './model.mjs';
 import { STALE_REASON_LABELS, label } from '../labels.mjs';
 import { hasPlaceholder } from '../review/review.mjs';
 
@@ -60,7 +60,10 @@ function rowState(ws, snapshot, r, conflictFacts) {
   const row = ws.rows[r.rowKey] ?? {};
   const applicability = ws.criteria[r.criterionId]?.applicability ?? 'unknown';
   const issues = [];
-  if (applicability === 'excluded_confirmed') return { rowKey: r.rowKey, criterionId: r.criterionId, excluded: true, issues };
+  if (applicability === 'excluded_confirmed') {
+    if (ws.criteria[r.criterionId].stale) issues.push({ code: 'exclusion-stale', message: `対象外の判断について、前提が変わったため再確認が必要です（${label(STALE_REASON_LABELS, ws.criteria[r.criterionId].stale.reason)}）。exclusion:${r.criterionId} を確認し直すか、評価してください` });
+    return { rowKey: r.rowKey, criterionId: r.criterionId, excluded: true, issues };
+  }
   if (applicability === 'exclusion_candidate') issues.push({ code: 'exclusion-not-confirmed', message: '対象外の候補です。アセスメントシートには「対象外（理由付き）」か自己評価結果のどちらかが必要です。対象外とする場合は、組織として確認してください（exclusion:評価基準No.）。妥当かどうかは★3確認責任者が判断します' });
   const status = row.result?.status ?? 'unassessed';
   if (status === 'unassessed') issues.push({ code: 'unassessed', message: '未評価です' });
@@ -69,7 +72,7 @@ function rowState(ws, snapshot, r, conflictFacts) {
   else if (status === 'nonconform_user_confirmed') issues.push({ code: 'nonconforming', message: '不適合です（対策の実施後に再評価が必要）' });
   if (row.result?.stale) issues.push({ code: 'result-stale', message: `前提が変わったため再確認が必要です（${label(STALE_REASON_LABELS, row.result.stale.reason)}）` });
   if (r.cells.answer) {
-    if (!row.answer) issues.push({ code: 'answer-missing', message: '質問事項への回答がありません' });
+    if (!row.answer || isBlankText(row.answer.text)) issues.push({ code: 'answer-missing', message: '質問事項への回答がありません' });
     else {
       if (!row.answer.confirmed) issues.push({ code: 'answer-not-confirmed', message: '回答が未確認です（利用者の確認が必要）' });
       if (row.answer.stale) issues.push({ code: 'answer-stale', message: `前提が変わったため回答の再確認が必要です（${label(STALE_REASON_LABELS, row.answer.stale.reason)}）` });
@@ -182,13 +185,14 @@ export function readiness(ws, snapshot) {
   for (const c of factConflicts(ws)) block('conflicting-facts', `「${c.name}」について矛盾する事実があります（${c.factIds.join(', ')}）`, `fact:${c.factIds[0]}`);
   // Confirmed is not the same as finished: a placeholder left in an entry would be written into the sheet as it is.
   const placeholder = (text, where, ref) => {
-    if (text && hasPlaceholder(text)) block('placeholder-left', `${where}に、仮の記載（XX、〇〇、【要確認】など）が残っています`, ref);
+    if (isBlankText(text)) block('entry-blank', `${where}が空です`, ref);
+    else if (hasPlaceholder(text)) block('placeholder-left', `${where}に、仮の記載（XX、〇〇、【要確認】など）が残っています`, ref);
   };
   const ORG_LABELS = { orgName: '登録組織の名称', orgAddress: '登録組織の住所', unit: '取得単位', scope: '適用範囲', criteriaVersion: '参照した要求事項・評価基準のバージョン', guideVersion: '参照した自己評価等ガイドのバージョン' };
   for (const [key, entry] of Object.entries(ws.organization)) if (entry?.confirmed) placeholder(entry.text, `「${ORG_LABELS[key] ?? key}」`, `organization:${key}`);
   for (const [key, entry] of Object.entries(ws.scope.answers)) if (entry?.confirmed) placeholder(entry.text, `適用範囲に関する質問 ${key} の回答`, `scope:${key}`);
-  for (const [rowKey, row] of Object.entries(ws.rows)) if (row.answer?.confirmed && !row.answer.stale) placeholder(row.answer.text, `${rowKey} の回答`, `answer:${rowKey}`);
-  for (const [id, c] of Object.entries(ws.criteria)) if (c.applicability === 'excluded_confirmed') placeholder(c.reason, `評価基準No.${id} の対象外とする理由`, `exclusion:${id}`);
+  for (const [rowKey, row] of Object.entries(ws.rows)) if (row.answer?.confirmed && !row.answer.stale && !isBlankText(row.answer.text)) placeholder(row.answer.text, `${rowKey} の回答`, `answer:${rowKey}`);
+  for (const [id, c] of Object.entries(ws.criteria)) if (c.applicability === 'excluded_confirmed' && !c.stale) placeholder(c.reason, `評価基準No.${id} の対象外とする理由`, `exclusion:${id}`);
   for (const [id, c] of Object.entries(ws.criteria)) {
     if (c.applicability === 'excluded_confirmed' && c.needsExpertJudgement) {
       // Not a blocker: the decision belongs to the confirmer. It must be visible, though.
@@ -208,19 +212,21 @@ export function exportEntries(ws, snapshot) {
   const entries = { header: {}, scope: {}, criteria: {}, rows: {} };
   const unresolved = [];
   for (const [key, value] of Object.entries(ws.organization)) {
-    if (value.confirmed) entries.header[key] = value.text;
+    if (isBlankText(value.text)) unresolved.push({ ref: `organization:${key}`, reason: 'missing' });
+    else if (value.confirmed) entries.header[key] = value.text;
     else unresolved.push({ ref: `organization:${key}`, reason: 'not-confirmed' });
   }
   for (const q of snapshot.scopeQuestions) {
     const answer = ws.scope.answers[q.key];
-    if (!answer) {
+    if (!answer || isBlankText(answer.text)) {
       if (scopeQuestionApplies(ws, q) !== false) unresolved.push({ ref: `scope:${q.key}`, reason: 'missing' });
     } else if (scopeQuestionApplies(ws, q) === false) unresolved.push({ ref: `scope:${q.key}`, reason: 'not-applicable-but-answered' });
     else if (!answer.confirmed || answer.stale) unresolved.push({ ref: `scope:${q.key}`, reason: answer.stale ? 'stale' : 'not-confirmed' });
     else entries.scope[q.key] = answer.text;
   }
   for (const [id, c] of Object.entries(ws.criteria)) {
-    if (c.applicability === 'excluded_confirmed') entries.criteria[id] = { excluded: true, reason: c.reason };
+    if (c.applicability === 'excluded_confirmed' && c.stale) unresolved.push({ ref: `exclusion:${id}`, reason: 'stale' });
+    else if (c.applicability === 'excluded_confirmed') entries.criteria[id] = { excluded: true, reason: c.reason };
     else if (c.applicability === 'exclusion_candidate') unresolved.push({ ref: `exclusion:${id}`, reason: 'not-confirmed' });
   }
   for (const r of snapshot.rows) {
@@ -231,8 +237,8 @@ export function exportEntries(ws, snapshot) {
     if (status in RESULT_VALUE && !row.result.stale) out.result = snapshot.values.result[RESULT_VALUE[status]];
     else unresolved.push({ ref: `result:${r.rowKey}`, reason: row.result?.stale ? 'stale' : status });
     if (r.cells.answer) {
-      if (row.answer?.confirmed && !row.answer.stale) out.answer = row.answer.text;
-      else unresolved.push({ ref: `answer:${r.rowKey}`, reason: !row.answer ? 'missing' : row.answer.stale ? 'stale' : 'not-confirmed' });
+      if (row.answer?.confirmed && !row.answer.stale && !isBlankText(row.answer.text)) out.answer = row.answer.text;
+      else unresolved.push({ ref: `answer:${r.rowKey}`, reason: !row.answer || isBlankText(row.answer.text) ? 'missing' : row.answer.stale ? 'stale' : 'not-confirmed' });
     }
     if (out.result || out.answer) entries.rows[r.rowKey] = out;
   }

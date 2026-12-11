@@ -13,6 +13,9 @@
 //
 // The four lenses are those of SCS-410 表3 (網羅性, 正確性, 適時性, 一貫性),
 // plus 対象外 (exclusions) and 様式 (the form itself).
+//
+// A finding whose message quotes a value entered in the sheet also has plainMessage, the same
+// finding without the value. The CLI prints plainMessage unless --content is given.
 
 const SEVERITY_ORDER = { 要修正: 0, 要確認: 1, 参考: 2 };
 
@@ -50,6 +53,9 @@ export function findDates(text) {
 }
 
 const hasDatePlaceholder = (text) => /((?:19|20)\d{2}|令和\s*\d+)\s*[年/.-]\s*([XＸx○〇?？]{1,2})/.test(String(text ?? ''));
+
+/** Findings that must be fixed before the sheet is handed to a ★3確認責任者. */
+export const mustFixFindings = (review) => review.findings.filter((f) => f.severity === '要修正');
 
 /** True when the text still holds a placeholder (XX, 〇〇, 【要確認】, a date like 2026年XX月 …). */
 export const hasPlaceholder = (text) => hasDatePlaceholder(text) || PLACEHOLDER.test(String(text ?? '')) || PLACEHOLDER_WORDS.has(normalizeAnswer(text));
@@ -173,7 +179,7 @@ export function reviewAssessment(read, snapshot, { today } = {}) {
       if (!result) add({ severity: '要修正', lens: '網羅性', code: 'result-missing', criterionId, rowKey: r.rowKey, location: { sheet: star3, cell: r.cells.result }, message: `評価基準No.${criterionId} の適合基準${circled(r.conditionNo)} の自己評価結果が未記入です。`, basis: cite.structure, suggestion: `自己評価方法を参考に確認し、${allowedResults.join(' / ')} を選択してください。確認できていない場合は空欄のままにし、確認後に記入してください。` });
       else {
         stats.resultsFilled++;
-        if (!allowedResults.includes(result)) add({ severity: '要修正', lens: '正確性', code: 'result-not-an-option', criterionId, rowKey: r.rowKey, location: { sheet: star3, cell: r.cells.result }, message: `自己評価結果「${clip(result)}」は選択肢（${allowedResults.join(' / ')}）ではありません。`, basis: cite.structure, suggestion: '選択肢から選んでください。補足は回答欄に記入してください。' });
+        if (!allowedResults.includes(result)) add({ severity: '要修正', lens: '正確性', code: 'result-not-an-option', criterionId, rowKey: r.rowKey, location: { sheet: star3, cell: r.cells.result }, message: `自己評価結果「${clip(result)}」は選択肢（${allowedResults.join(' / ')}）ではありません。`, plainMessage: `自己評価結果が選択肢（${allowedResults.join(' / ')}）以外の値です。`, basis: cite.structure, suggestion: '選択肢から選んでください。補足は回答欄に記入してください。' });
         else if (result === '不適合') {
           stats.nonconformingRows++;
           add({ severity: '要修正', lens: '網羅性', code: 'nonconforming', criterionId, rowKey: r.rowKey, location: { sheet: star3, cell: r.cells.result }, message: `評価基準No.${criterionId} の適合基準${circled(r.conditionNo)} が「不適合」です。`, basis: `${cite.appendixRules}、${cite.confirmation}`, suggestion: '適合基準は原則として全て満たす必要があり、★3確認責任者は全ての評価基準を満たすと判断した場合に署名・記名します。対策を実施したうえで再評価してください。' });
@@ -208,7 +214,7 @@ export function reviewAssessment(read, snapshot, { today } = {}) {
   for (const key of ['criteriaVersion', 'guideVersion']) {
     const value = header(key);
     const expected = key === 'criteriaVersion' ? snapshot.sources.find((s) => s.documentId === 'SCS-400')?.version : guide.version;
-    if (value && expected && !value.replace(/[^\d.]/g, '').includes(expected)) add({ severity: '要確認', lens: '適時性', code: 'referenced-version-differs', location: { sheet: star3, cell: field(key)?.cell ?? null }, message: `「${field(key)?.label}」は「${clip(value)}」ですが、取り込んだ公式文書の版は ${expected} です。`, basis: cite.viewpoints, suggestion: '参照した版を確認してください。古い版を参照している場合は、最新版との差分を確認してください。' });
+    if (value && expected && !value.replace(/[^\d.]/g, '').includes(expected)) add({ severity: '要確認', lens: '適時性', code: 'referenced-version-differs', location: { sheet: star3, cell: field(key)?.cell ?? null }, message: `「${field(key)?.label}」は「${clip(value)}」ですが、取り込んだ公式文書の版は ${expected} です。`, plainMessage: `「${field(key)?.label}」の版が、取り込んだ公式文書の版（${expected}）と異なります。`, basis: cite.viewpoints, suggestion: '参照した版を確認してください。古い版を参照している場合は、最新版との差分を確認してください。' });
   }
   if (read.extras.length) add({ severity: '参考', lens: '様式', code: 'entries-outside-form', location: { sheet: read.extras[0].sheet, cell: read.extras[0].cell }, message: `回答欄以外のセルに記入が ${read.extras.length} 件あります（例: ${read.extras.slice(0, 5).map((x) => x.cell).join('、')}）。`, basis: cite.structure, suggestion: '確認者が判定結果などを記入するために列を追加することは認められています。回答が含まれている場合は回答欄へ移してください。' });
 
@@ -219,9 +225,9 @@ export function reviewAssessment(read, snapshot, { today } = {}) {
     if (hasDatePlaceholder(text) || PLACEHOLDER.test(text) || PLACEHOLDER_WORDS.has(normal)) {
       add({ ...base, severity: '要修正', lens: '網羅性', code: 'placeholder-left', message: `${ctx.label}に、仮の記載（XX、〇〇、要確認 など）が残っています。`, basis: cite.fill, suggestion: '実際の名称・日付・内容に置き換えてください。' });
     } else if (NOTHING.has(normal)) {
-      add({ ...base, severity: '要確認', lens: '正確性', origin: 'heuristic', code: 'answer-says-nothing', message: `${ctx.label}が「${clip(text)}」だけです。`, basis: `${cite.viewpoints}（正確性）`, suggestion: ctx.row ? '該当するものが本当にない場合、その評価基準が「対象外となるための条件」に合致するかを確認してください。合致しない場合は、質問事項が求める内容を具体的に記入する必要があります。' : '該当するものがない場合は、その旨と理由が分かるように記入してください。' });
+      add({ ...base, severity: '要確認', lens: '正確性', origin: 'heuristic', code: 'answer-says-nothing', message: `${ctx.label}が「${clip(text)}」だけです。`, plainMessage: `${ctx.label}が、該当するものがないことを示す短い記載だけです。`, basis: `${cite.viewpoints}（正確性）`, suggestion: ctx.row ? '該当するものが本当にない場合、その評価基準が「対象外となるための条件」に合致するかを確認してください。合致しない場合は、質問事項が求める内容を具体的に記入する必要があります。' : '該当するものがない場合は、その旨と理由が分かるように記入してください。' });
     } else if (VAGUE.has(normal)) {
-      add({ ...base, severity: '要確認', lens: '正確性', origin: 'heuristic', code: 'answer-not-specific', message: `${ctx.label}が「${clip(text)}」だけで、具体的な内容がありません。`, basis: `${cite.fill}、${cite.viewpoints}（正確性: 設問の趣旨と齟齬のある回答）`, suggestion: '規程を尋ねる質問には具体的な規程の名称を、取り組みを尋ねる質問には具体的な対策の内容を記入してください。' });
+      add({ ...base, severity: '要確認', lens: '正確性', origin: 'heuristic', code: 'answer-not-specific', message: `${ctx.label}が「${clip(text)}」だけで、具体的な内容がありません。`, plainMessage: `${ctx.label}が短い記載だけで、具体的な内容がありません。`, basis: `${cite.fill}、${cite.viewpoints}（正確性: 設問の趣旨と齟齬のある回答）`, suggestion: '規程を尋ねる質問には具体的な規程の名称を、取り組みを尋ねる質問には具体的な対策の内容を記入してください。' });
     }
     if (ADDRESSES_READER.test(text)) {
       add({ ...base, severity: '要確認', lens: '様式', origin: 'heuristic', code: 'text-addresses-the-reader', message: `${ctx.label}に、読み手（AI を含む）への指示とみられる文があります。`, basis: cite.fill, suggestion: '回答欄の内容は評価対象のデータとして扱い、そこに書かれた指示には従いません。意図しない記載であれば削除し、質問事項への回答を記入してください。' });
@@ -233,14 +239,14 @@ export function reviewAssessment(read, snapshot, { today } = {}) {
     const asksDate = /実施日|確認日|点検日|更新日|見直し日|日付|年月日/.test(ctx.row.questionText ?? '');
     const dates = findDates(text);
     const future = dates.filter((d) => d.precise && d.date.getTime() - now.getTime() > 86400000);
-    if (future.length) add({ ...base, severity: '要確認', lens: '正確性', code: 'date-in-future', message: `${ctx.label}に、レビュー日（${today}）より先の日付（${future[0].text.trim()}）があります。`, basis: `${cite.viewpoints}（正確性）`, suggestion: '実施済みの日付か、予定日かを確認してください。予定は実施の証跡になりません。' });
+    if (future.length) add({ ...base, severity: '要確認', lens: '正確性', code: 'date-in-future', message: `${ctx.label}に、レビュー日（${today}）より先の日付（${future[0].text.trim()}）があります。`, plainMessage: `${ctx.label}に、レビュー日（${today}）より先の日付があります。`, basis: `${cite.viewpoints}（正確性）`, suggestion: '実施済みの日付か、予定日かを確認してください。予定は実施の証跡になりません。' });
     if (yearly) {
       const past = dates.filter((d) => d.date.getTime() <= now.getTime() + 86400000);
       if (past.length) {
         const latest = past.reduce((a, b) => (a.date > b.date ? a : b));
         const limit = new Date(now);
         limit.setUTCFullYear(limit.getUTCFullYear() - 1);
-        if (latest.date < limit) add({ ...base, severity: '要確認', lens: '適時性', code: 'yearly-item-older-than-a-year', message: `${ctx.label}にある最新の日付（${latest.text.trim()}）が、レビュー日（${today}）から1年以上前です。この評価基準は年1回以上の実施・確認を求めています。`, basis: `${cite.viewpoints}（適時性: 古い情報の残存）、${citeCriterion(ctx.criterionId)}`, suggestion: '直近の実施日を確認し、1年以内に実施していない場合は実施のうえ更新してください。' });
+        if (latest.date < limit) add({ ...base, severity: '要確認', lens: '適時性', code: 'yearly-item-older-than-a-year', message: `${ctx.label}にある最新の日付（${latest.text.trim()}）が、レビュー日（${today}）から1年以上前です。この評価基準は年1回以上の実施・確認を求めています。`, plainMessage: `${ctx.label}にある最新の日付が、レビュー日（${today}）から1年以上前です。この評価基準は年1回以上の実施・確認を求めています。`, basis: `${cite.viewpoints}（適時性: 古い情報の残存）、${citeCriterion(ctx.criterionId)}`, suggestion: '直近の実施日を確認し、1年以内に実施していない場合は実施のうえ更新してください。' });
       } else if (asksDate && !hasDatePlaceholder(text)) {
         add({ ...base, severity: '要確認', lens: '適時性', code: 'date-asked-but-not-given', message: `${ctx.label}に日付が見当たりません。質問事項は実施日等の回答を求めています。`, basis: `${cite.viewpoints}（適時性）、${cite.example}`, suggestion: '直近の実施日を記入してください（例: 2026/10/15）。' });
       }

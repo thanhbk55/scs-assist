@@ -2,7 +2,7 @@
 
 実行方法: `node <skill-dir>/scripts/scs.mjs`（Node.js 20 以上、依存パッケージなし）。`scs help` でも同じ一覧を表示します。
 
-共通オプション: `-w <dir>` ワークスペース、`--json` 機械可読な出力、`--origin ai` AI の提案として記録、`--confirmed --by "<役職 氏名>"` 指定した人が内容を確認した（`--confirmed` には `--by` が必要で、組織名は指定できません）、`--content` 記入内容を出力に含める。
+共通オプション: `-w <dir>` ワークスペース、`--json` 機械可読な出力、`--origin ai` AI の提案として記録、`--confirmed --by "<役職 氏名>"` 指定した人が内容を確認した（`--confirmed` には `--by` が必要で、組織名は指定できません）、`--content` 記入内容（回答、根拠、事実の内容、証跡の所在、確認者、対象外とする理由、適用範囲の回答、シートの記入値）を出力に含める。記録したときの応答にも適用。
 
 終了コード: `0` 成功、`1` メッセージで説明される問題（入力の誤り、ファイルがない、規則により拒否）、`2` `hash --verify` が一致しない、`70` 内部エラー。
 
@@ -93,6 +93,7 @@
 - 項目に `"origin": "user"`（利用者の言葉そのまま）がない限り、すべてあなたの提案（`origin: ai`）として記録されます。`--origin user` を付けると、batch 全体の既定が変わります。
 - 資産の項目: `type`、`name`、`scope`（`in`/`out`/`unknown`）。任意で `id`（既存の資産を変更）、`responsibility`、`exclusionReason`、`boundary`、`internetFacing`、`onlyCallsSmsMfa`、`connectedToScope`（true/false）、`note`。
 - 行には `status`、`answer`、またはその両方を指定できます。質問事項のない行には `answer` を指定しません。
+- 応答の `coverage` は、行ごとに確認すべき適用範囲の質問（7〜12）と、回答の有無を示します。回答の内容は `--content` を付けた場合に含まれます。
 - シングルクォート（'）を含む文字列は、`--file` で渡すほうが簡単です。
 
 自己評価結果の状態: `unknown`、`conform_candidate`、`nonconform_candidate`、`conform_user_confirmed`、`nonconform_user_confirmed`。確認済みの2つの状態には `--confirmed` が必要で、`--origin ai` は指定できません。ブックに記入されるのは確認済みの状態だけです。
@@ -104,7 +105,7 @@
 | コマンド | 内容 |
 | --- | --- |
 | `review <file.xlsx> [-w DIR \| --template F] [--out report.md] [--today YYYY-MM-DD] [--content] [--all]` | 記入済みシートの機械的なレビュー。`--content` で記入内容を加える（利用者の同意がある場合）。`--all` で空欄をすべて個別の指摘として示す |
-| `export xlsx -w DIR [--ready]` | 公式ブックの写しに、確認済みの内容を記入 |
+| `export xlsx -w DIR [--ready]` | 公式ブックの写しに、確認済みの内容を記入。`--ready` では、書き込んだ結果をレビューし、要修正の指摘がない場合にだけ保存 |
 | `export bundle -w DIR` | 適用範囲の整理、ギャップ分析、改善計画、証跡の一覧、ブックの下書き、下書きのレビュー、組織内で読み合わせるための全記入内容（`entries-for-review.md`） |
 | `doc list` | 下書きの種類 |
 | `doc draft -w DIR <type>` | `documents/` に下書きを作成 |

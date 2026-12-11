@@ -10,7 +10,7 @@ export { parseAssessmentTemplate, describeMapping } from './standard/template.mj
 export { buildSnapshot, citeCriterion, diffSnapshots, guessDocumentId, identifyDocument, verifyTemplate, SNAPSHOT_SCHEMA_VERSION } from './standard/snapshot.mjs';
 export { KNOWN_DOCUMENTS, KNOWN_TEMPLATES, LANDING_PAGE, VERIFIED_ON } from './standard/known.mjs';
 export { readAssessmentWorkbook } from './assessment/read.mjs';
-export { reviewAssessment, findDates } from './review/review.mjs';
+export { reviewAssessment, findDates, mustFixFindings } from './review/review.mjs';
 export { planWrites, fillWorkbook, ExportError } from './export/fill.mjs';
 export * from './workspace/model.mjs';
 export * from './workspace/analyze.mjs';
@@ -20,4 +20,4 @@ export * from './labels.mjs';
 export { scopeLinks } from './workspace/scope-links.mjs';
 export { hasPlaceholder } from './review/review.mjs';
 
-export const CORE_VERSION = '0.1.0';
+export const CORE_VERSION = '0.1.1';

@@ -15,6 +15,7 @@
 //   2. "Unknown" stays unknown. It is never turned into a pass.
 
 import { CLASSIFICATION_KEYS, scopeLinks } from './scope-links.mjs';
+import { hasPlaceholder } from '../review/review.mjs';
 export const WORKSPACE_SCHEMA_VERSION = 1;
 export const WORKSPACE_KIND = 'scs-assist-workspace';
 
@@ -35,8 +36,10 @@ const oneOf = (value, list, name) => {
   if (!list.includes(value)) throw new WorkspaceError(`${name} は ${list.join(' / ')} のいずれかです（指定: ${value}）`);
   return value;
 };
+/** Text that holds nothing but spaces (including full-width ones) or invisible characters counts as empty. */
+export const isBlankText = (value) => typeof value !== 'string' || !value.replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '');
 const text = (value, name, { required = false, max = 20000 } = {}) => {
-  if (value === undefined || value === null || value === '') {
+  if (value === undefined || value === null || (typeof value === 'string' && isBlankText(value))) {
     if (required) throw new WorkspaceError(`${name} を指定してください`);
     return null;
   }
@@ -48,6 +51,11 @@ const stamp = (meta) => {
   if (!meta?.at || Number.isNaN(Date.parse(meta.at))) throw new WorkspaceError('内部エラー: 日時が指定されていません');
   return meta.at;
 };
+const GENERIC_CONFIRMERS = new Set(['利用者', 'ユーザ', 'ユーザー', 'user', '担当', '担当者', '確認者', '責任者', '本人', '私', '自分', '未定', '不明', 'ai', 'assistant', 'アシスタント', 'エージェント', 'agent', 'system', 'システム']);
+const isGenericConfirmer = (by) => {
+  const s = by.replace(/[\s\u3000]/g, '').toLowerCase();
+  return GENERIC_CONFIRMERS.has(s) || /claude|chatgpt|codex|aiアシスタント|aiエージェント/.test(s) || hasPlaceholder(by);
+};
 /** A confirmation is recorded only when the caller states that a person confirmed it. */
 const confirmation = (meta) => {
   if (!meta.confirmed) return null;
@@ -56,6 +64,8 @@ const confirmation = (meta) => {
   // The record says who confirmed: a person (name or role), not the organisation.
   const by = text(meta.by, '確認者', { max: 200 })?.trim();
   if (!by) throw new WorkspaceError('確認した人を記録してください（CLI では --by "役職 氏名"、例: --by "代表 架空一郎"）。組織名ではなく、内容を確認した人です。');
+  // A confirmation names the person who confirmed: not a generic role, a placeholder, or the assistant itself.
+  if (isGenericConfirmer(by)) throw new WorkspaceError(`確認者（${by}）として、特定の人を指定してください（例: --by "総務部長 架空花子"）。「利用者」「担当者」のような一般的な呼び方、仮の記載、AI アシスタントの名前では記録できません。誰が確認したか分からない場合は、確認を記録せずに利用者に尋ねてください。`);
   return { at: stamp(meta), by };
 };
 const nextId = (list, prefix) => `${prefix}-${list.reduce((max, item) => Math.max(max, Number(/-(\d+)$/.exec(item.id)?.[1] ?? 0)), 0) + 1}`;
@@ -181,6 +191,14 @@ const ORGANIZATION_KEYS = ['orgName', 'orgAddress', 'unit', 'scope', 'criteriaVe
  */
 function markScopeChanged(ws, what, meta, rowKeys = null) {
   const affected = [];
+  // A confirmed exclusion was also decided for the old scope.
+  const criteria = rowKeys ? new Set(rowKeys.map((k) => k.split('.')[0])) : null;
+  for (const [id, c] of Object.entries(ws.criteria)) {
+    if (c.applicability === 'excluded_confirmed' && !c.stale && (!criteria || criteria.has(id))) {
+      c.stale = { reason: 'scope-changed', scope: what, since: stamp(meta) };
+      affected.push(`exclusion:${id}`);
+    }
+  }
   for (const [rowKey, row] of Object.entries(ws.rows)) {
     if (rowKeys && !rowKeys.includes(rowKey)) continue;
     for (const part of ['result', 'answer']) {
@@ -445,7 +463,10 @@ export function confirmItems(ws, snapshot, targets, meta) {
     } else if (kind === 'scope' && ws.scope.answers[key]) ws.scope.answers[key].confirmed = c;
     else if (kind === 'organization' && ws.organization[key]) ws.organization[key].confirmed = c;
     else if (kind === 'fact' && ws.facts.some((f) => f.id === key)) ws.facts.find((f) => f.id === key).confirmed = c;
-    else if (kind === 'exclusion' && ws.criteria[key]?.applicability === 'exclusion_candidate') Object.assign(ws.criteria[key], { applicability: 'excluded_confirmed', confirmed: c });
+    else if (kind === 'exclusion' && (ws.criteria[key]?.applicability === 'exclusion_candidate' || ws.criteria[key]?.stale)) {
+      Object.assign(ws.criteria[key], { applicability: 'excluded_confirmed', confirmed: c });
+      delete ws.criteria[key].stale;
+    }
     else if (kind === 'answer' && snapshot.rows.some((r) => r.rowKey === key && !r.cells.answer)) throw new WorkspaceError(`${key} には質問事項がないため、回答はありません。result:${key} だけを確認してください（row:${key} と指定すれば、記録されているものだけを確認します）`);
     else if (kind === 'answer' && snapshot.rows.some((r) => r.rowKey === key)) throw new WorkspaceError(`${key} の回答はまだ記録されていません（row:${key} と指定すれば、記録されているものだけを確認します）`);
     else throw new WorkspaceError(`確認対象が見つかりません: ${target}（row:<行> / answer:<行> / result:<行> / scope:<質問> / organization:<項目> / fact:<ID> / exclusion:<評価基準>）`);

@@ -32,7 +32,7 @@ Plugin installation and CLI-only use are described in [docs/usage.md](docs/usage
 
 ## Data handling
 
-The CLI sends nothing anywhere; its only network access is an optional download of the official documents from www.ipa.go.jp, started by the user. When used through an agent, whatever the agent reads goes to its model provider, so the CLI omits entered content from its output unless asked. IPA's documents are not distributed with this project.
+The CLI sends nothing anywhere; its only network access is an optional download of the official documents from www.ipa.go.jp, started by the user. When used through an agent, whatever the agent reads goes to its model provider, so the CLI leaves out answers, rationales, fact values, evidence locations, confirmers' names, exclusion reasons, scope answers and values entered in a sheet unless `--content` is given. Names the work needs (of assets, facts, evidence) and remediation tasks are still printed, so this does not fully prevent confidential information from being sent. IPA's documents are not distributed with this project.
 
 ## Limitations
 

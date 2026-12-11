@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readAssessmentWorkbook } from '../../packages/core/src/assessment/read.mjs';
-import { findDates, reviewAssessment } from '../../packages/core/src/review/review.mjs';
+import { findDates, mustFixFindings, reviewAssessment } from '../../packages/core/src/review/review.mjs';
 import { reviewReport } from '../../packages/core/src/reports/reports.mjs';
 import { openWorkbook } from '../../packages/core/src/xlsx/workbook.mjs';
 import { SCOPE_OPTIONS, SCOPE_SHEET, STAR3_SHEET, buildFixtureWorkbook, codec, fixtureSnapshot } from '../helpers/fixture.mjs';
@@ -250,4 +250,15 @@ test('review refuses to run without an explicit date, so results are reproducibl
   const read = await readAssessmentWorkbook(openWorkbook(buildFixtureWorkbook(GOOD), codec), snapshot);
   assert.throws(() => reviewAssessment(read, snapshot), /today/);
   assert.deepEqual(reviewAssessment(read, snapshot, { today: TODAY }), reviewAssessment(read, snapshot, { today: TODAY }));
+});
+
+test('what must be fixed before an expert-review export, and findings without the entered values', async () => {
+  assert.deepEqual(mustFixFindings(await review(GOOD)), []);
+  const flawed = await review(variant({ P20: 'OK', R19: 'はい', R21: '実施頻度: 年1回\n直近の実施日: 2024年4月1日' }));
+  assert.deepEqual(mustFixFindings(flawed).map((f) => `${f.code}@${f.location.cell}`), ['result-not-an-option@P20']);
+  // A finding that quotes the sheet also says the same without the value (shown when --content is not given).
+  for (const f of flawed.findings.filter((x) => /「OK」|「はい」|2024年4月1日/.test(x.message))) {
+    assert.ok(f.plainMessage, f.code);
+    assert.doesNotMatch(f.plainMessage, /OK|はい|2024年4月1日/);
+  }
 });

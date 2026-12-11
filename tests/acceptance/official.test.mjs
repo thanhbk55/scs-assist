@@ -189,6 +189,8 @@ test('from an empty workspace to a verified export of the official workbook', { 
   assert.equal(ready.code, 0, ready.text);
   assert.equal(ready.json.kind, 'for-expert-review');
   assert.equal(ready.json.unresolved, 0);
+  // The written sheet was reviewed before it was saved, and nothing must be fixed.
+  assert.equal(ready.json.review.bySeverity['要修正'], 0);
   assert.equal(ready.json.cellsWritten, 6 + 12 + 108 + 89);
   assert.deepEqual(ready.json.verification.partsChanged, ['xl/worksheets/sheet1.xml', 'xl/worksheets/sheet2.xml']);
 
@@ -346,10 +348,14 @@ test('rows about important confidential information are tied to the scope answer
   assert.equal(brief[2].rows[0].coversScopeAnswers, undefined, 'a row about all PCs is not tied to these answers');
   // An answer that covers only one of the systems named in scope answer S11.
   const r = await scs('assess', 'batch', ...w, '--data', JSON.stringify({ rows: [{ row: '4-3-4-2.1', status: 'conform_candidate', answer: 'Microsoft 365 のデータを別クラウドにバックアップ' }] }), '--json');
-  assert.deepEqual(r.json.coverage.rows, [{ rowKey: '4-3-4-2.1', scope: [{ key: 'S8', answer: '設計図面、従業員の個人情報' }, { key: 'S11', answer: 'Microsoft 365、勤怠・給与SaaS' }] }]);
+  // Which scope answers to cover is always shown; what they say only with --content.
+  assert.deepEqual(r.json.coverage.rows, [{ rowKey: '4-3-4-2.1', scope: [{ key: 'S8', answered: true }, { key: 'S11', answered: true }] }]);
+  assert.doesNotMatch(r.text, /設計図面|勤怠・給与SaaS/);
+  const withContent = await scs('assess', 'batch', ...w, '--content', '--data', JSON.stringify({ rows: [{ row: '4-3-4-2.1', status: 'conform_candidate' }] }), '--json');
+  assert.deepEqual(withContent.json.coverage.rows, [{ rowKey: '4-3-4-2.1', scope: [{ key: 'S8', answered: true, answer: '設計図面、従業員の個人情報' }, { key: 'S11', answered: true, answer: 'Microsoft 365、勤怠・給与SaaS' }] }]);
 });
 
-test('S06 (real handbook pages): scope findings cite SCS-620 chapter 3', { skip }, async (t) => {
+test('real handbook pages: scope findings cite SCS-620 chapter 3', { skip }, async (t) => {
   const { w } = await workspace(t);
   await scs('scope', 'asset', '--type', 'internet_server', '--name', '公開 Web サーバ', '--scope', 'out', ...w);
   await scs('scope', 'asset', '--type', 'ot', '--name', '工場の制御系', '--scope', 'out', '--exclusion-reason', '制御システム', ...w);

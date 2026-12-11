@@ -431,3 +431,41 @@ test('updating an asset changes only the fields given', async () => {
   assert.deepEqual(b.dataClasses, ['図面']);
   assert.equal(b.note, '2026年12月に確認');
 });
+
+test('text made of spaces or invisible characters is empty, and an empty entry is never exported', async () => {
+  const { ws, snapshot } = await fresh();
+  assert.throws(() => core.setAnswer(ws, snapshot, '9-1-1-1.1', { text: '\u3000 \n' }, user()), /指定してください/);
+  assert.throws(() => core.setOrganization(ws, { orgName: '\u200b' }, user()), /指定してください/);
+  complete(ws, snapshot);
+  ws.rows['9-1-1-1.1'].answer.text = '  '; // e.g. a workspace written by an earlier version
+  const ready = core.readiness(ws, snapshot);
+  assert.equal(ready.ready, false);
+  assert.ok(ready.blockers.some((b) => b.ref === 'row:9-1-1-1.1' && b.code === 'answer-missing'));
+  const { entries, unresolved } = core.exportEntries(ws, snapshot);
+  assert.equal(entries.rows['9-1-1-1.1'].answer, undefined);
+  assert.ok(unresolved.some((u) => u.ref === 'answer:9-1-1-1.1' && u.reason === 'missing'));
+});
+
+test('a changed scope also sends confirmed exclusions back for re-confirmation', async () => {
+  const { ws, snapshot } = await fresh();
+  complete(ws, snapshot);
+  core.setApplicability(ws, snapshot, '9-3-1-1', { applicability: 'excluded_confirmed', reason: '該当するシステムがない' }, confirmed());
+  assert.equal(core.readiness(ws, snapshot).ready, true);
+  core.setScopeAnswer(ws, snapshot, 'S1', SCOPE_OPTIONS[1], confirmed());
+  assert.equal(ws.criteria['9-3-1-1'].stale.reason, 'scope-changed');
+  assert.ok(core.readiness(ws, snapshot).blockers.some((b) => b.code === 'exclusion-stale'));
+  const { entries, unresolved } = core.exportEntries(ws, snapshot);
+  assert.equal(entries.criteria['9-3-1-1'], undefined, 'a stale exclusion is not written');
+  assert.ok(unresolved.some((u) => u.ref === 'exclusion:9-3-1-1' && u.reason === 'stale'));
+  core.confirmItems(ws, snapshot, ['exclusion:9-3-1-1'], confirmed());
+  assert.equal(ws.criteria['9-3-1-1'].stale, undefined);
+  assert.equal(ws.criteria['9-3-1-1'].applicability, 'excluded_confirmed');
+});
+
+test('a confirmation names a person: not a generic role, a placeholder or the assistant', async () => {
+  const { ws, snapshot } = await fresh();
+  for (const by of ['利用者', 'ユーザー', '担当者', '確認者', 'Claude', 'AI アシスタント', 'assistant', '【要確認】', 'XX']) {
+    assert.throws(() => core.setResult(ws, snapshot, '9-1-1-1.1', { status: 'conform_user_confirmed' }, confirmed({ by })), /特定の人/, by);
+  }
+  assert.doesNotThrow(() => core.setResult(ws, snapshot, '9-1-1-1.1', { status: 'conform_user_confirmed' }, confirmed({ by: '総務部長 架空花子' })));
+});

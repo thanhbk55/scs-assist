@@ -1,6 +1,6 @@
 {
   "name": "scs-assist",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "SCS評価制度 ★3 の自己評価・アセスメントシートのレビュー・文書整備を支援する非公式の Agent Skill と CLI（依存パッケージなし）",
   "license": "MIT",

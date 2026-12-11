@@ -570,9 +570,65 @@ test('scope asset --asset-id changes only the options given', async (t) => {
   const { ws } = await setup(t);
   const w = ['-w', ws];
   assert.equal((await scs('scope', 'asset', ...w, '--type', 'ot', '--name', '工場の制御 LAN', '--scope', 'out', '--exclusion-reason', '業務上分離', '--boundary', 'FW で分離')).code, 0);
-  const r = await scs('scope', 'asset', ...w, '--asset-id', 'A-1', '--note', '2026年12月に確認', '--json');
+  const r = await scs('scope', 'asset', ...w, '--asset-id', 'A-1', '--note', '2026年12月に確認', '--content', '--json');
   assert.equal(r.code, 0, r.text);
   assert.equal(r.json.exclusionReason, '業務上分離');
   assert.equal(r.json.boundaryProtection, 'FW で分離');
   assert.equal(r.json.type, 'ot');
+});
+
+test('without --content, no command prints what the organisation entered (text, JSON or errors)', async (t) => {
+  const { ws, filled } = await setup(t);
+  const w = ['-w', ws];
+  const ok = async (...args) => {
+    const r = await scs(...args);
+    assert.equal(r.code, 0, `${args.join(' ')}: ${r.text}`);
+    return r;
+  };
+  // Every content field carries a marker; names and titles (shown as working information) do not.
+  await ok('org', 'set', ...w, '--name', 'MK-ORGNAME', '--address', 'MK-ADDRESS', '--unit', 'MK-UNIT', '--scope', 'MK-SCOPE', '--criteria-version', 'MK-CV1.1', '--guide-version', 'MK-GV1.0.1', '--confirmed', '--by', '総務部長 MK-BY-ORG');
+  await ok('scope', 'answer', ...w, 'S1', '--text', SCOPE_OPTIONS[0]);
+  await ok('scope', 'answer', ...w, 'S2', '--text', 'MK-SCOPEANSWER', '--confirmed', '--by', '総務部長 MK-BY-SCOPE');
+  await ok('fact', 'add', ...w, '--name', '多要素認証の設定', '--subject', 'メール', '--value', 'MK-FACTVALUE', '--source', 'MK-FACTSOURCE');
+  await ok('evidence', 'add', ...w, '--title', '認証設定の画面', '--type', 'configuration', '--locator', 'MK-LOCATOR', '--doc-version', 'MK-DOCVER', '--scope', 'MK-EVSCOPE', '--confirmed', '--by', '情シス MK-BY-EV');
+  await ok('scope', 'asset', ...w, '--type', 'ot', '--name', '工場の制御 LAN', '--scope', 'out', '--exclusion-reason', 'MK-EXREASON', '--boundary', 'MK-BOUNDARY', '--responsibility', 'MK-RESP', '--owner', 'MK-OWNER', '--note', 'MK-NOTE', '--data-class', 'MK-DATACLASS');
+  await ok('assess', 'result', ...w, '9-1-1-1.1', '--status', 'conform_candidate', '--rationale', 'MK-RATIONALE', '--fact', 'F-1', '--origin', 'ai');
+  await ok('assess', 'answer', ...w, '9-1-1-1.1', '--text', 'MK-ANSWER', '--origin', 'ai');
+  await ok('assess', 'confirm', ...w, 'row:9-1-1-1.1', '--confirmed', '--by', '代表 MK-BY-ROW');
+  await ok('assess', 'exclude', ...w, '9-3-1-1', '--reason', 'MK-EXCLREASON');
+  await ok('assess', 'batch', ...w, '--data', JSON.stringify({ rows: [{ row: '9-2-1-1.1', status: 'unknown', rationale: 'MK-BATCHRATIONALE', answer: 'MK-BATCHANSWER' }] }));
+
+  const leaks = [];
+  const runs = [
+    ['status'], ['scope', 'questions'], ['scope', 'check'], ['fact', 'list'], ['evidence', 'list'], ['assess', 'list'],
+    ['assess', 'show', '9-1-1-1.1'], ['assess', 'gaps'], ['assess', 'gaps', '--all'], ['task', 'list'], ['criteria', 'get', '9-1-1-1'],
+    // Commands that record something answer with what they recorded: identifiers and states only.
+    ['evidence', 'add', '--title', '規程集', '--type', 'policy', '--locator', 'MK-LOCATOR2', '--confirmed', '--by', '情シス MK-BY-EV2'],
+    ['scope', 'asset', '--asset-id', 'A-1', '--note', 'MK-NOTE2'],
+    ['assess', 'exclude', '9-3-1-1', '--reason', 'MK-EXCLREASON2'],
+    ['assess', 'batch', '--data', JSON.stringify({ rows: [{ row: '9-2-1-1.2', status: 'unknown', rationale: 'MK-BATCHRATIONALE2' }] })],
+    ['fact', 'update', 'F-1', '--value', 'MK-FACTVALUE2'],
+  ];
+  for (const args of runs) {
+    for (const json of [false, true]) {
+      const r = await scs(...args, ...w, ...(json ? ['--json'] : []));
+      const found = r.text.match(/MK-[A-Z0-9.-]+/g);
+      if (found) leaks.push(`${args.slice(0, 2).join(' ')}${json ? ' --json' : ''}: ${[...new Set(found)].join(', ')}`);
+    }
+  }
+  assert.deepEqual(leaks, [], 'content printed without --content');
+
+  // The same commands show it when asked.
+  assert.match((await scs('evidence', 'list', ...w, '--content', '--json')).text, /MK-LOCATOR/);
+  assert.match((await scs('fact', 'list', ...w, '--content')).text, /MK-FACTVALUE2/);
+  assert.match((await scs('assess', 'show', '9-1-1-1.1', ...w, '--content')).text, /MK-ANSWER/);
+  assert.match((await scs('scope', 'asset', '--asset-id', 'A-1', '--note', 'MK-NOTE3', ...w, '--content', '--json')).text, /MK-EXREASON/);
+
+  // A review shows where the problems are; the values entered in the sheet only with --content.
+  const plain = await scs('review', filled, ...w, '--json');
+  assert.equal(plain.code, 0, plain.text);
+  assert.equal(plain.json.valuesHidden, true);
+  assert.doesNotMatch(plain.text, /「OK」|「はい」|2024年4月1日/);
+  const withContent = await scs('review', filled, ...w, '--content', '--json');
+  assert.match(withContent.text, /「OK」/);
 });
