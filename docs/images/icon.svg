@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b2a4d"/>
+      <stop offset="1" stop-color="#041830"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- shield outline, white; its lower right edge in teal, as in the repository's preview image -->
+  <path d="M512 196 L780 290 V500 C780 670 660 780 512 840 C364 780 244 670 244 500 V290 Z"
+        fill="none" stroke="#fafcfc" stroke-width="58" stroke-linejoin="round"/>
+  <path d="M780 470 V500 C780 670 660 780 512 840"
+        fill="none" stroke="#54e6c5" stroke-width="58" stroke-linecap="butt" stroke-linejoin="round"/>
+  <circle cx="512" cy="840" r="29" fill="#54e6c5"/>
+  <!-- check mark -->
+  <path d="M388 520 L478 610 L644 444"
+        fill="none" stroke="#54e6c5" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
