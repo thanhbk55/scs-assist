@@ -20,4 +20,4 @@ export * from './labels.mjs';
 export { scopeLinks } from './workspace/scope-links.mjs';
 export { hasPlaceholder } from './review/review.mjs';
 
-export const CORE_VERSION = '0.1.1';
+export const CORE_VERSION = '0.1.2';

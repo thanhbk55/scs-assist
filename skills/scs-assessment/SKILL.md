@@ -4,7 +4,7 @@ description: SCS評価制度（サプライチェーン強化に向けたセキ�
 license: MIT
 compatibility: Node.js 20 以上とシェルが必要です。IPA の公式文書は同梱せず、利用者が用意します。通信は不要です（利用者の指示による www.ipa.go.jp からのダウンロードを除く）。
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
 ---
 
 # SCS ★3 自己評価の支援（scs-assessment）

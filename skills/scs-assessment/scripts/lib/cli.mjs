@@ -15,7 +15,7 @@ import {
   officialTemplateBytes, openWorkbookFile, readUserFile, saveWorkspace, sha256, storeSources, workspacePaths, writeAtomic,
 } from './store.mjs';
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.1.2';
 
 // Findings, messages and suggestions are this tool's words. The basis is where to look, not a quotation.
 const FINDINGS_WORDING = 'message と suggestion は本ツールによる説明で、公式文書の文言ではありません。basis は公式文書の参照先で、引用ではありません。message や suggestion を、公式文書に書かれていることとして示さないでください。';
