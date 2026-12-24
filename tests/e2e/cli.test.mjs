@@ -500,9 +500,27 @@ test('hash: the exact bytes of the final PDF, and a mismatch after any change', 
   assert.equal(r.json.sha256, expected);
   assert.equal(r.json.bytes, bytes.length);
   assert.equal(r.json.isPdf, true);
+  // The values that go into the hash report form (SCS-610 様式-1), with the local date as the form writes it.
+  assert.equal(r.json.hashReport.fileName, path.basename(pdf));
+  assert.equal(r.json.hashReport.sha256, expected);
+  assert.match(r.json.hashReport.calculatedOn, /^\d{4}\/\d{2}\/\d{2}$/);
+  assert.equal(r.json.hashReport.page, 'https://www.ipa.go.jp/security/scs/entry.html', 'the latest form is taken from the page, not a pinned file');
+  assert.equal(r.json.hashReport.form, undefined);
+  assert.ok(r.json.hashReport.tool);
   const text = await scs('hash', pdf);
   assert.match(text.out, /署名・記名や自己適合宣言の有無と有効性を確認しません/);
   assert.match(text.out, /登録申請も行いません/);
+  assert.match(text.out, /ハッシュ値報告書（SCS-610 様式-1）に記入する値/);
+  assert.ok(text.out.includes(`対象のPDFファイル名: ${path.basename(pdf)}`));
+  assert.ok(text.out.includes(`ハッシュ値（SHA-256）: ${expected}`));
+  assert.match(text.out, /ハッシュ値算出日: \d{4}\/\d{2}\/\d{2}/);
+  assert.match(text.out, /確認してください: 対象の PDF が、.*「【★3・★4共通】適用範囲に関する質問事項」と「【★3用】アセスメントシート」を1つにまとめたもので/);
+  assert.match(text.out, /本ツールは PDF の中身を確認しません/);
+  assert.match(text.out, /アセスメントシート本体は提出しません/);
+  assert.match(text.out, /確認日から原則1か月以内/);
+  assert.match(text.out, /1か月を超える場合は、申請の前に制度運営機関へ理由を説明します/);
+  assert.match(text.out, /空白や改行を加えずに記入します（64文字）/);
+  assert.match(text.out, /登録有効期間の満了日（★3 は原則として登録日から1年後）まで/);
 
   const out = path.join(dir, 'sha256.txt');
   assert.equal((await scs('hash', pdf, '--out', out)).code, 0);
@@ -510,6 +528,9 @@ test('hash: the exact bytes of the final PDF, and a mismatch after any change', 
   assert.equal((await scs('hash', pdf, '--out', out)).code, 1, 'an existing record is not overwritten');
   assert.equal((await scs('hash', pdf, '--verify', out)).code, 0);
   assert.equal((await scs('hash', pdf, '--verify', expected.toUpperCase())).code, 0);
+  const checked = await scs('hash', pdf, '--verify', expected, '--json');
+  assert.equal(checked.json.hashReport, null, 'checking a kept PDF is not a new calculation for the report');
+  assert.doesNotMatch((await scs('hash', pdf, '--verify', expected)).out, /ハッシュ値報告書（/);
 
   // One changed byte, one appended byte: both are different files.
   const changed = Buffer.from(bytes);
@@ -528,6 +549,8 @@ test('hash: the exact bytes of the final PDF, and a mismatch after any change', 
   const warned = await scs('hash', notPdf);
   assert.equal(warned.code, 0);
   assert.match(warned.out, /PDF ではありません/);
+  assert.match(warned.out, /【★3用】アセスメントシート」を1つの PDF にしたファイル/);
+  assert.equal((await scs('hash', notPdf, '--json')).json.hashReport, null);
   assert.equal((await scs('hash', pdf, '--verify', 'abc')).code, 1);
 });
 

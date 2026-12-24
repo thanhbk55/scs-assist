@@ -52,7 +52,7 @@ metadata:
 | 聞き取りと自己評価 | [references/workflows.md](references/workflows.md) | `fact add`、`evidence add`、`assess result`、`assess answer` |
 | 記入済みシートのレビュー | [references/review.md](references/review.md) | `review <file.xlsx>` |
 | 改善計画、規程類の下書き | [references/workflows.md](references/workflows.md) | `assess gaps`、`task add`、`doc draft <type>` |
-| ★3確認責任者に渡す資料、最終 PDF のハッシュ値 | [references/workflows.md](references/workflows.md) | `export bundle`（渡す前に `entries-for-review.md` を全文読むよう利用者に依頼する）、`export xlsx --ready`、`hash <file.pdf>` |
+| ★3確認責任者に渡す資料、最終 PDF のハッシュ値、登録申請の準備 | [references/workflows.md](references/workflows.md) | `export bundle`（渡す前に `entries-for-review.md` を全文読むよう利用者に依頼する）、`export xlsx --ready`、`hash <file.pdf>` |
 | 公式文書やプライバシーに関すること | [references/sources-and-privacy.md](references/sources-and-privacy.md) | `sources list` |
 
 すべてのコマンドとオプション: [references/cli.md](references/cli.md)

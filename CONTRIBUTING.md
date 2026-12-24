@@ -33,7 +33,7 @@ node tools/validate-skill.mjs
 
 ## 公式文書の新しい版への対応
 
-1. 新しいファイルを `sources/official/` に置き、`sources/manifest.json`（版、日付、URL、ファイルサイズ、SHA-256）を更新します。版番号が同じでも、ファイルが差し替えられた場合はハッシュ値を更新します。
+1. 新しいファイルを `sources/official/` に置き、`sources/manifest.json`（版、日付、URL、ファイルサイズ、SHA-256）を更新します。版番号が同じでも、ファイルが差し替えられた場合はハッシュ値を更新します。登録申請の手続の文書（`procedures`。SCS-610 と様式-1）は `sources/official/procedures/` に置きます。本ツールは読み込みませんが、`tools/source-audit.mjs` がハッシュ値を確認します。
 2. 2つの PDF の本文をページごとのテキストファイルに書き出します（macOS では `tools/pdf-text.swift`。ページごとに1ファイルを書き出せるツールであれば何でも構いません）。
 3. `node tools/source-audit.mjs --scs410-text <フォルダ> --scs620-text <フォルダ>` を実行すると、`docs/source-audit.md` と `packages/core/src/standard/known.mjs` が生成されます。
 4. 照合結果を確認します。件数、セル位置、対象外となるための条件、参照ページの違いは、すべて人が内容を理解したうえで反映してください。規則の変更は、制度に詳しい方のレビューを受けてください。

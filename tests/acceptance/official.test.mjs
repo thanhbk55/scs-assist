@@ -249,6 +249,14 @@ test('from an empty workspace to a verified export of the official workbook', { 
   assert.equal(data.exports.length, 2);
   assert.equal(data.exports.at(-1).templateSha256, sourceHashBefore);
   assert.equal(data.exports.at(-1).outputSha256, ready.json.sha256);
+
+  // The text output says what comes after the confirmation (SCS-610). Export file names carry the time to the
+  // second and an existing file is never overwritten, so this second export waits for the next second.
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  const readyText = await scs('export', 'xlsx', ...w, '--ready');
+  assert.equal(readyText.code, 0, readyText.text);
+  assert.match(readyText.out, /このあと: .*「【★3・★4共通】適用範囲に関する質問事項」と「【★3用】アセスメントシート」を1つの PDF にし/);
+  assert.match(readyText.out, /確認日から原則1か月以内/);
   assert.ok(dir);
 });
 

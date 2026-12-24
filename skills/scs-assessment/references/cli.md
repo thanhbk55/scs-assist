@@ -109,7 +109,7 @@
 | `export bundle -w DIR` | 適用範囲の整理、ギャップ分析、改善計画、証跡の一覧、ブックの下書き、下書きのレビュー、組織内で読み合わせるための全記入内容（`entries-for-review.md`） |
 | `doc list` | 下書きの種類 |
 | `doc draft -w DIR <type>` | `documents/` に下書きを作成 |
-| `hash <file.pdf> [--out sha256.txt] [--verify <hash\|file>]` | 最終 PDF の SHA-256 |
+| `hash <file.pdf> [--out sha256.txt] [--verify <hash\|file>]` | 最終 PDF の SHA-256。PDF の場合は、ハッシュ値報告書（SCS-610 様式-1）に記入する値（対象の PDF ファイル名、ハッシュ値、算出日、算出に使用したツール）も示す（JSON では `hashReport`。様式は `hashReport.page` から最新版を入手する。`--verify` のときは示さない） |
 
 ## ワークスペースの構成
 

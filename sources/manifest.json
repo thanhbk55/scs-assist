@@ -64,11 +64,41 @@
       "required": false
     }
   ],
-  "notYetPublished": [
+  "procedures": [
     {
-      "id": "registration-guide",
-      "title": "★3・★4 登録申請の手引",
-      "status": "IPA の FAQ（2026-12-03 更新）では 2026年12月下旬公開予定。"
+      "id": "SCS-610",
+      "label": "SCS-610",
+      "title": "★3・★4登録申請の手引",
+      "published": "2026-12-24",
+      "updated": "2026-12-24",
+      "page": "https://www.ipa.go.jp/security/scs/entry.html",
+      "fileName": "SCS-610_registration-guide.pdf",
+      "url": "https://www.ipa.go.jp/security/scs/dbu78f0000004fos-att/SCS-610_registration-guide.pdf",
+      "kind": "pdf",
+      "bytes": 5263785,
+      "sha256": "03bf4f21882797551969544c23ef08202fab334e00fae62a2c2c983ee6b47624",
+      "retrievedOn": "2026-12-24",
+      "pdfSheets": [
+        "【★3・★4共通】適用範囲に関する質問事項",
+        "【★3用】アセスメントシート"
+      ],
+      "note": "本ツールは読み込みません。登録申請の共通事項（第2章）と★3 の登録手続（第3章）のうち、アセスメントシートの PDF 化、ハッシュ値の算出と報告、PDF の保管、申請期限、登録料の支払いまでの流れを、hash コマンドと利用者向けの案内に反映しています。"
+    },
+    {
+      "id": "SCS-610-F1",
+      "label": "SCS-610 様式-1",
+      "title": "★3★4登録申請の手引_様式-1 ハッシュ値報告書（★3用）",
+      "version": "2026/12/24版",
+      "published": "2026-12-24",
+      "updated": "2026-12-24",
+      "page": "https://www.ipa.go.jp/security/scs/entry.html",
+      "fileName": "SCS-610_hash-report.xlsx",
+      "url": "https://www.ipa.go.jp/security/scs/dbu78f0000004fos-att/SCS-610_hash-report.xlsx",
+      "kind": "xlsx",
+      "bytes": 18568,
+      "sha256": "45ff3ed1316f31ac4b171412fa45db4bb09c64da980b170b142c796da57110e2",
+      "retrievedOn": "2026-12-24",
+      "note": "本ツールは記入しません。hash コマンドが、記入する値のうち対象の PDF ファイル名、ハッシュ値、算出日を表示します。"
     }
   ],
   "outOfScope": [

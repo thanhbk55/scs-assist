@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseAssessmentTemplate } from '../../packages/core/src/standard/template.mjs';
 import { buildSnapshot, citeCriterion, diffSnapshots, identifyDocument, verifyTemplate } from '../../packages/core/src/standard/snapshot.mjs';
-import { KNOWN_DOCUMENTS, KNOWN_TEMPLATES, LOCATORS } from '../../packages/core/src/standard/known.mjs';
+import { KNOWN_DOCUMENTS, KNOWN_TEMPLATES, LOCATORS, REGISTRATION } from '../../packages/core/src/standard/known.mjs';
 import { openWorkbook } from '../../packages/core/src/xlsx/workbook.mjs';
 import { StandardError } from '../../packages/core/src/standard/criteria.mjs';
 import { ROWS, SCOPE_OPTIONS, buildFixtureWorkbook, codec, fixtureSnapshot } from '../helpers/fixture.mjs';
@@ -147,4 +147,15 @@ test('known documents: the registry pins version, URL and SHA-256 for each offic
     assert.equal(typeof page, 'number');
     assert.ok(defined === 0 || defined === 1);
   }
+});
+
+test('registration: the guide and its hash report form are pointed to, not read, and the PDF sheets are the workbook\'s own', () => {
+  assert.equal(REGISTRATION.page, 'https://www.ipa.go.jp/security/scs/entry.html');
+  assert.equal(REGISTRATION.guide.id, 'SCS-610');
+  assert.equal(REGISTRATION.hashReport.id, 'SCS-610-F1');
+  for (const url of [REGISTRATION.guide.url, REGISTRATION.hashReport.url]) assert.match(url, /^https:\/\/www\.ipa\.go\.jp\/security\/scs\//);
+  // SCS-610 p.18 names two sheets of the official workbook; they must match the verified layout.
+  const { sheets } = KNOWN_TEMPLATES[0].mapping;
+  assert.deepEqual(REGISTRATION.pdfSheets, [sheets.scope, sheets.star3]);
+  assert.ok(!KNOWN_DOCUMENTS.some((d) => d.id.startsWith('SCS-610')), 'the guide is not a document the tool imports');
 });

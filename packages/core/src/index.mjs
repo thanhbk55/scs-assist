@@ -8,7 +8,7 @@ export { sha256Hex, sha256Text } from './hash.mjs';
 export { parseCriteriaWorkbook, StandardError } from './standard/criteria.mjs';
 export { parseAssessmentTemplate, describeMapping } from './standard/template.mjs';
 export { buildSnapshot, citeCriterion, diffSnapshots, guessDocumentId, identifyDocument, verifyTemplate, SNAPSHOT_SCHEMA_VERSION } from './standard/snapshot.mjs';
-export { KNOWN_DOCUMENTS, KNOWN_TEMPLATES, LANDING_PAGE, VERIFIED_ON } from './standard/known.mjs';
+export { KNOWN_DOCUMENTS, KNOWN_TEMPLATES, LANDING_PAGE, REGISTRATION, VERIFIED_ON } from './standard/known.mjs';
 export { readAssessmentWorkbook } from './assessment/read.mjs';
 export { reviewAssessment, findDates, mustFixFindings } from './review/review.mjs';
 export { planWrites, fillWorkbook, ExportError } from './export/fill.mjs';

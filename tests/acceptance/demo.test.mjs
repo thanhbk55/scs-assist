@@ -37,6 +37,10 @@ test('scenario A (office, 5 people): gaps are produced, nothing is assumed away'
   const entries = await readFile(path.join(r.workspace, 'exports', bundle, 'entries-for-review.md'), 'utf8');
   assert.match(entries, /伝えていない詳細/);
   assert.match(entries, /\| 4-1-3-2\.1 \| 不明 \|/, 'every row is listed with its state');
+  const readme = await readFile(path.join(r.workspace, 'exports', bundle, 'README.md'), 'utf8');
+  assert.match(readme, /経営層は自己適合宣言を行います/);
+  assert.match(readme, /登録申請は組織が行います/);
+  assert.match(readme, /確認日から原則1か月以内/);
   assert.ok(files.some((f) => /^assessment-sheet-DRAFT-.*\.xlsx$/.test(f)));
   await sampleIsCurrent(r);
 });

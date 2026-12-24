@@ -1,5 +1,6 @@
 // Maintainer tool. Verifies the official IPA files in sources/official/ against
-// sources/manifest.json, studies their real structure, and writes:
+// sources/manifest.json (and, by hash only, the registration procedure files in
+// sources/official/procedures/), studies their real structure, and writes:
 //
 //   docs/source-audit.md                      what was found, counted and compared
 //   packages/core/src/standard/known.mjs      the pinned facts the tool ships with:
@@ -43,6 +44,22 @@ for (const d of manifest.documents) {
   docs[d.id] = { ...d, bytes, file };
   fileRows.push(`| ${d.id} | ${d.version} | ${d.updated} | ${bytes.length} | \`${sha256}\` |`);
 }
+// Registration procedure documents: checked and listed, never parsed. The tool only points to them.
+// They live in a subfolder so that tests and the demo, which import every file in sources/official/, do not pick them up.
+const procedureRows = [];
+for (const d of manifest.procedures) {
+  const file = path.join(ROOT, 'sources/official/procedures', d.fileName);
+  if (!existsSync(file)) throw new Error(`${d.fileName} がありません。${d.url} からダウンロードし、sources/official/procedures/ に置いてください。`);
+  const bytes = readFileSync(file);
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  if (sha256 !== d.sha256) throw new Error(`${d.fileName}: SHA-256 が ${sha256} で、sources/manifest.json の ${d.sha256} と一致しません。IPA がファイルを差し替えた場合は、変更内容を確認して sources/manifest.json を更新してください。`);
+  if (bytes.length !== d.bytes) throw new Error(`${d.fileName}: ${bytes.length} バイトで、sources/manifest.json の ${d.bytes} と一致しません`);
+  // `label` is how IPA names the document (様式-1 has no number of its own); `id` is this tool's key.
+  procedureRows.push(`| ${d.label ?? d.id} | ${d.title} | ${d.version ?? '-'} | ${d.updated} | ${bytes.length} | \`${sha256}\` |`);
+}
+const procedure = (id) => manifest.procedures.find((d) => d.id === id) ?? (() => { throw new Error(`sources/manifest.json の procedures に ${id} がありません`); })();
+const guide = procedure('SCS-610');
+const hashReport = procedure('SCS-610-F1');
 
 // ---------------------------------------------------------------- 2. workbooks
 const criteria = parseCriteriaWorkbook(openWorkbook(docs['SCS-400'].bytes, codec));
@@ -50,6 +67,9 @@ const templateWorkbook = openWorkbook(docs['SCS-410AP'].bytes, codec);
 const template = await parseAssessmentTemplate(templateWorkbook);
 const mapping = describeMapping(template);
 const cells = [...inputCells(template).values()];
+// SCS-610 p.18 names the sheets that go into the PDF; they must be the workbook's own sheet names.
+const pdfSheetsExpected = [mapping.sheets.scope, mapping.sheets.star3];
+if (JSON.stringify(guide.pdfSheets) !== JSON.stringify(pdfSheetsExpected)) throw new Error(`sources/manifest.json の SCS-610 pdfSheets ${JSON.stringify(guide.pdfSheets)} が、アセスメントシートのシート名 ${JSON.stringify(pdfSheetsExpected)} と一致しません`);
 
 const norm = (s) => String(s ?? '').replace(/[\s　]+/g, '');
 const loose = (s) => norm(s).replace(/[（(]/g, '(').replace(/[）)]/g, ')').replace(/[・•]/g, '').replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0));
@@ -197,6 +217,14 @@ export const KNOWN_DOCUMENTS = ${JSON.stringify(manifest.documents.map(({ id, ti
 export const LANDING_PAGE = ${JSON.stringify(manifest.landingPage)};
 export const VERIFIED_ON = ${JSON.stringify(manifest.verifiedOn)};
 
+// The registration guide and its hash report form. The tool does not read or fill them; it points to them.
+export const REGISTRATION = ${JSON.stringify({
+  page: guide.page,
+  guide: { id: guide.id, title: guide.title, updated: guide.updated, url: guide.url },
+  pdfSheets: guide.pdfSheets,
+  hashReport: { id: hashReport.id, title: hashReport.title, version: hashReport.version, url: hashReport.url },
+}, null, 2)};
+
 export const KNOWN_TEMPLATES = ${JSON.stringify([{ documentId: 'SCS-410AP', version: docs['SCS-410AP'].version, sourceSha256: docs['SCS-410AP'].sha256, fingerprint: template.fingerprint, mapping }], null, 2)};
 
 export const LOCATORS = ${JSON.stringify(locators)};
@@ -221,6 +249,12 @@ const audit = `# 公式文書との照合結果
 ${fileRows.join('\n')}
 
 IPA は過去に、版番号を変えずにファイルを差し替えたことがあります（SCS-400、2026-10-29）。そのため本ツールは、版番号ではなくハッシュ値でファイルを識別します。
+
+登録申請の手続の文書（公開ページ: ${guide.page}）。本ツールはこれらを読み込まず、記入もしません。ハッシュ値は確認のために記録しています。
+
+| 文書 | 名称 | 版 | 更新日（IPA） | バイト数 | SHA-256 |
+| --- | --- | --- | --- | ---: | --- |
+${procedureRows.join('\n')}
 
 ## 2. SCS-400（要求事項・評価基準）
 
@@ -314,7 +348,7 @@ SCS-410 p.16 には、アセスメントシートの適合基準と自己評価�
 
 ## 6. 注意事項
 
-- 登録申請の手引は、${manifest.verifiedOn} の時点で公表されていません。提出に関する要件が加わる可能性があります。
+- 登録申請の手続は ${guide.id}（${guide.published} 公開）に定められています。本ツールは ${guide.id} を読み込みません。★3 の手続のうち、hash コマンドと利用者向けの案内に関係する箇所を、本ツールの言葉で反映しています: PDF 化の対象とする2つのシート（p.18。\`${guide.pdfSheets.join('`、`')}\`。生成のたびに上記 3. のシート名と照合しています）、SHA-256 によるハッシュ値の算出（p.19）、様式-1（ハッシュ値報告書）への記入と PDF の保管（p.20）、申請期限（p.9）、提出しないもの（p.25）。
 - 上記の解釈は、公開されている公式文書にもとづいて本ツールの開発者が行ったものです。IPA や★3確認責任者による確認は受けていません。
 `;
 mkdirSync(path.join(ROOT, 'docs'), { recursive: true });

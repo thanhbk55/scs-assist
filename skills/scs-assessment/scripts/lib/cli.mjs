@@ -78,7 +78,7 @@ IPA の公式ツールではありません。★3確認責任者による確認
   export bundle -w DIR                  ★3確認責任者に渡す資料一式（適用範囲の整理、ギャップ分析、改善計画、証跡の一覧、アセスメントシート、レビュー結果）
   doc list
   doc draft -w DIR <種別>               規程・台帳の下書きを作る
-  hash <署名済み.pdf> [--out sha256.txt] [--verify <ハッシュ値|sha256.txt>]
+  hash <署名済み.pdf> [--out sha256.txt] [--verify <ハッシュ値|sha256.txt>]   最終 PDF の SHA-256 と、ハッシュ値報告書に記入する値
 
 共通オプション
   --json        JSON で出力する
@@ -712,7 +712,7 @@ const commands = {
   async 'export xlsx'(v) {
     return change(v, async ({ dir, ws, snapshot }) => {
       const out = await exportWorkbook(dir, ws, snapshot, { ready: Boolean(v.ready), at: nowIso() });
-      return { data: out, text: `${out.kind === 'for-expert-review' ? '専門家確認用' : '下書き'}のアセスメントシートを出力しました: ${out.file}\n記入 ${out.cellsWritten} セル（確認済みの内容のみ）。未解決 ${out.unresolved} 件${out.unresolvedFile ? `（一覧: ${out.unresolvedFile}）` : ''}。\n検証: 公式の記載・書式・入力規則・他のシートは変更なし（${out.verification.cellsCompared} セルと、ブック内の ${out.verification.partsUnchanged} ファイルを照合）。${out.review ? `\n出力前のレビュー: 要修正 ${out.review.bySeverity['要修正']} 件、要確認 ${out.review.bySeverity['要確認']} 件、参考 ${out.review.bySeverity['参考']} 件（要確認は review で内容を確認してください）。` : ''}\n★3確認責任者の確認欄と自己適合宣言欄は記入していません。${out.kind === 'draft' ? '\nこのファイルは下書きです。' : '\n「専門家確認用」は必須項目がそろっていることを示すだけで、適合・確認済み・登録済みを意味するものではありません。'}` };
+      return { data: out, text: `${out.kind === 'for-expert-review' ? '専門家確認用' : '下書き'}のアセスメントシートを出力しました: ${out.file}\n記入 ${out.cellsWritten} セル（確認済みの内容のみ）。未解決 ${out.unresolved} 件${out.unresolvedFile ? `（一覧: ${out.unresolvedFile}）` : ''}。\n検証: 公式の記載・書式・入力規則・他のシートは変更なし（${out.verification.cellsCompared} セルと、ブック内の ${out.verification.partsUnchanged} ファイルを照合）。${out.review ? `\n出力前のレビュー: 要修正 ${out.review.bySeverity['要修正']} 件、要確認 ${out.review.bySeverity['要確認']} 件、参考 ${out.review.bySeverity['参考']} 件（要確認は review で内容を確認してください）。` : ''}\n★3確認責任者の確認欄と自己適合宣言欄は記入していません。${out.kind === 'draft' ? '\nこのファイルは下書きです。' : `\n「専門家確認用」は必須項目がそろっていることを示すだけで、適合・確認済み・登録済みを意味するものではありません。\nこのあと: ★3確認責任者が確認して署名または記名し、自己適合宣言が済んだら、${core.REGISTRATION.pdfSheets.map((s) => `「${s}」`).join('と')}を1つの PDF にし、scs hash でハッシュ値を計算します。登録申請は確認日から原則1か月以内です（${core.REGISTRATION.guide.id}）。`}` };
     });
   },
 
@@ -744,7 +744,7 @@ const commands = {
         await put('review-report.md', core.reviewReport(review, snapshot, { fileName: path.basename(sheet.file), sha256: sheet.sha256 }));
       }
       const ready = core.readiness(ws, snapshot);
-      await put('README.md', `# ★3確認責任者に渡す資料一式（下書き）\n\n> ${core.DISCLAIMER}\n\n作成日時: ${localTime(at)}\n\n| ファイル | 内容 |\n| --- | --- |\n${Object.keys(files).map((n) => `| ${n} | ${{ 'scope-summary.md': '取得単位・適用範囲の整理', 'gap-analysis.md': 'ギャップ分析', 'gap-analysis.csv': 'ギャップ分析（表計算用）', 'remediation-plan.csv': '改善計画', 'evidence-index.csv': '証跡の一覧（所在などの情報のみ）', 'unresolved.md': 'アセスメントシートに記入しなかった項目とその理由', 'entries-for-review.md': '記入内容の全文（提出前に組織内で読み合わせるためのもの。★3確認責任者に渡す資料ではありません）', 'review-report.md': 'アセスメントシート（下書き）の機械的なレビュー結果' }[n] ?? 'アセスメントシート（下書き。確認済みの内容のみ記入）'} |`).join('\n')}\n\n状態: ${ready.ready ? '必須項目はそろっています。' : `未完了の項目が ${ready.blockers.length} 件あります（gap-analysis.md を参照）。`}\n\nこれらは下書きです。★3確認責任者に依頼する準備が整ったことと、★3確認責任者が確認したことや登録されたことは別です。署名または記名、自己適合宣言、PDF 化、ハッシュ値の算出と提出は、組織と★3確認責任者が行います。\n`);
+      await put('README.md', `# ★3確認責任者に渡す資料一式（下書き）\n\n> ${core.DISCLAIMER}\n\n作成日時: ${localTime(at)}\n\n| ファイル | 内容 |\n| --- | --- |\n${Object.keys(files).map((n) => `| ${n} | ${{ 'scope-summary.md': '取得単位・適用範囲の整理', 'gap-analysis.md': 'ギャップ分析', 'gap-analysis.csv': 'ギャップ分析（表計算用）', 'remediation-plan.csv': '改善計画', 'evidence-index.csv': '証跡の一覧（所在などの情報のみ）', 'unresolved.md': 'アセスメントシートに記入しなかった項目とその理由', 'entries-for-review.md': '記入内容の全文（提出前に組織内で読み合わせるためのもの。★3確認責任者に渡す資料ではありません）', 'review-report.md': 'アセスメントシート（下書き）の機械的なレビュー結果' }[n] ?? 'アセスメントシート（下書き。確認済みの内容のみ記入）'} |`).join('\n')}\n\n状態: ${ready.ready ? '必須項目はそろっています。' : `未完了の項目が ${ready.blockers.length} 件あります（gap-analysis.md を参照）。`}\n\nこれらは下書きです。★3確認責任者に依頼する準備が整ったことと、★3確認責任者が確認したことや登録されたことは別です。★3確認責任者は確認し、内容を了承した場合に署名または記名します。経営層は自己適合宣言を行います。PDF 化、ハッシュ値の算出、ハッシュ値報告書の作成、登録申請は組織が行います。手続は IPA の「${core.REGISTRATION.guide.title}」（${core.REGISTRATION.guide.id}）に従ってください。登録申請は★3確認責任者の確認日から原則1か月以内に行う必要があるため、申請の受付が始まる時期を確かめてから、確認を依頼する時期を決めてください。\n`);
       return { data: { folder, files, sheet, ready: ready.ready, blockers: ready.blockers.length }, text: `資料一式を出力しました: ${folder}\n${Object.keys(files).map((n) => `  ${n}`).join('\n')}\n${snapshot.officialExportAllowed ? '' : '注意: 様式が未検証の版のため、アセスメントシートは出力していません。\n'}★3確認責任者への依頼準備: ${ready.ready ? '必須項目がそろっています' : `未完了（残り ${ready.blockers.length} 件）`}` };
     });
   },
@@ -783,8 +783,40 @@ const commands = {
       written = path.resolve(v.out);
       await writeNew(written, `${digest}  ${f.name}\n`);
     }
-    const text = [`SHA-256: ${digest}`, `ファイル: ${f.name}（${f.bytes.length} バイト）`, isPdf ? null : '注意: このファイルは PDF ではありません。制度では、署名・記名済みのアセスメントシート全体を PDF 化したファイルのハッシュ値を用います。', verified === null ? null : verified ? '照合: 一致しました。' : '照合: 一致しません。ファイルが変更されているか、別のファイルです。', written ? `保存: ${written}` : null, 'このハッシュ値は、指定されたファイルのバイト列そのものに対する値です。1 バイトでも変わると値は変わります。', '本ツールは、署名・記名や自己適合宣言の有無と有効性を確認しません。ハッシュ値の提出や登録申請も行いません（「★3・★4 登録申請の手引」に従って組織で行ってください）。'].filter(Boolean).join('\n');
-    return { data: { file: f.name, bytes: f.bytes.length, sha256: digest, isPdf, verified, written }, text, exitCode: verified === false ? 2 : 0 };
+    const reg = core.REGISTRATION;
+    const g = reg.guide.id;
+    const sheets = reg.pdfSheets.map((s) => `「${s}」`).join('と');
+    // What goes into the hash report form (SCS-610 p.20). The calculation date is the local date, written as the form does.
+    const hashReport = isPdf && verified === null
+      ? { fileName: f.name, sha256: digest, calculatedOn: localTime(nowIso()).slice(0, 10).replaceAll('-', '/'), tool: 'scs hash（SCS Assist）', page: reg.page }
+      : null;
+    const report = hashReport ? [
+      '',
+      `ハッシュ値報告書（${g} 様式-1）に記入する値:`,
+      `  対象のPDFファイル名: ${hashReport.fileName}`,
+      `  ハッシュ値（SHA-256）: ${hashReport.sha256}`,
+      `  ハッシュ値算出日: ${hashReport.calculatedOn}`,
+      `  算出に使用したツール（任意）: ${hashReport.tool}`,
+      'ハッシュ値は、空白や改行を加えずに記入します（64文字）。',
+      `確認してください: 対象の PDF が、確認と自己適合宣言が済んだアセスメントシートのうち${sheets}を1つにまとめたもので、文字の見切れや欠落がないこと（${g} p.18）。本ツールは PDF の中身を確認しません。`,
+      `様式は、IPA の「登録申請手続き」のページから最新版を入手してください: ${reg.page}`,
+      'そのほかの欄（記入日、記入者名、登録希望組織名、取得単位、適用範囲、★3確認責任者の情報）は組織が記入します。★3確認責任者の情報は本人に確認します。',
+      '記入した報告書を PDF にし、SCS評価制度システムで登録申請するときにアップロードします。アセスメントシート本体は提出しません。',
+      `登録申請は、★3確認責任者の確認日から原則1か月以内に行います。1か月を超える場合は、申請の前に制度運営機関へ理由を説明します。自己評価や確認のやり直しを求められることがあります（${g} p.9）。`,
+      `ハッシュ値を算出した PDF は作り直さず、登録有効期間の満了日（★3 は原則として登録日から1年後）まで組織内で保管してください（${g} p.20）。`,
+      '',
+    ] : [];
+    const text = [
+      `SHA-256: ${digest}`,
+      `ファイル: ${f.name}（${f.bytes.length} バイト）`,
+      isPdf ? null : `注意: このファイルは PDF ではありません。登録申請では、確認と自己適合宣言が済んだアセスメントシートのうち${sheets}を1つの PDF にしたファイルのハッシュ値を用います（${g} p.18）。`,
+      verified === null ? null : verified ? '照合: 一致しました。' : '照合: 一致しません。ファイルが変更されているか、別のファイルです。',
+      written ? `保存: ${written}` : null,
+      ...report,
+      'このハッシュ値は、指定されたファイルのバイト列そのものに対する値です。1 バイトでも変わると値は変わります。',
+      `本ツールは、署名・記名や自己適合宣言の有無と有効性を確認しません。ハッシュ値報告書の作成や登録申請も行いません（「${reg.guide.title}」（${g}）に従って組織で行ってください）。`,
+    ].filter((line) => line !== null).join('\n');
+    return { data: { file: f.name, bytes: f.bytes.length, sha256: digest, isPdf, verified, written, hashReport }, text, exitCode: verified === false ? 2 : 0 };
   },
 };
 
